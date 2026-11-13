@@ -185,6 +185,10 @@ internal fun DashboardContent(
                 if (uiState.running && uiState.dailyBudgetLimit == null) {
                     BudgetPromptCard(onOpenBudget = onOpenBudget)
                 }
+                // Last in the scroll and never a prompt: whoever scrolls this far finds the
+                // way to keep Maknoon's independent projects going, without the app ever
+                // putting it in front of the figures or repeating it as a notification.
+                SupportCard()
             }
             // The status stays with the action, not inside the scroll: whether the monitor is
             // running is the one line that must never be off-screen.

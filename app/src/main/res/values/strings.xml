@@ -39,6 +39,18 @@
     <string name="dashboard_budget_settings">إعدادات الميزانية</string>
     <string name="dashboard_about">عن ميزان</string>
     <string name="dashboard_budget_line">%1$s من %2$s</string>
+
+    <!-- بطاقة دعم مشاريع مكنون: tones from about_team_identity / about_team_mission.
+         آخر بطاقة في الرئيسية، ولهذا تهمس ولا تطلب. -->
+    <string name="support_title">أن تبقى هذه المشاريع قريبة منك</string>
+    <string name="support_body">نحن فريق مَكْنُون، شباب حارة السلام، نبني ميزان من الصفر: آمناً ومجانياً، بلا إعلانات ولا خوادم، وبياناتك لا تغادر هاتفك. إن نفعك وأعانك، فدعمك — إن تيسّر — هو ما يُبقي هذه المشاريع المستقلة تنمو وتخدمك.</string>
+    <string name="support_wallets_label">الدعم عبر</string>
+    <string name="support_wallet_jaib">محفظة جيب</string>
+    <string name="support_wallet_jawali">محفظة جوالي</string>
+    <string name="support_number_label">الرقم</string>
+    <string name="support_number_copy">نسخ الرقم</string>
+    <string name="support_number_copied">نُسخ الرقم، استخدمه في محفظتك.</string>
+    <string name="support_footer">دعمك اختياري تماماً.. وميزان يبقى مجانياً للأبد.</string>
     <string name="network_chip_metered">شبكة محدودة</string>
     <string name="network_chip_unmetered">شبكة غير محدودة</string>
     <string name="apps_access_title">الوصول إلى بيانات الاستخدام</string>

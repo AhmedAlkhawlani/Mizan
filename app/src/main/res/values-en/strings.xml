@@ -37,6 +37,18 @@
     <string name="dashboard_budget_settings">Budget settings</string>
     <string name="dashboard_about">About Mizan</string>
     <string name="dashboard_budget_line">%1$s of %2$s</string>
+
+    <!-- The Maknoon support card: the identity comes from about_team_identity / about_team_mission.
+         It is the last card on the dashboard, so it whispers rather than asks. -->
+    <string name="support_title">Keeping these projects close to you</string>
+    <string name="support_body">We are the Maknoon Team, young people from Al-Salam neighbourhood. We build Mizan from scratch: safe and free, with no ads, no servers, and data that never leaves your phone. If it has helped you, your support — whenever it suits you — is what keeps these independent projects growing and serving you.</string>
+    <string name="support_wallets_label">Support via</string>
+    <string name="support_wallet_jaib">Jaib wallet</string>
+    <string name="support_wallet_jawali">Jawali wallet</string>
+    <string name="support_number_label">Number</string>
+    <string name="support_number_copy">Copy number</string>
+    <string name="support_number_copied">Number copied — paste it in your wallet.</string>
+    <string name="support_footer">Support is entirely optional.. and Mizan stays free forever.</string>
     <string name="network_chip_metered">Metered</string>
     <string name="network_chip_unmetered">Unmetered</string>
     <string name="apps_access_title">Usage access</string>

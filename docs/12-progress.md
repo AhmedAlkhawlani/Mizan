@@ -1,6 +1,6 @@
 # 12 — سجل التقدّم: ما بُني فعلاً حتى الآن
 
-> آخر تحديث: 2026-11-08 · الفرع: `main` · آخر كومت: `84af2f9` · إصدار `1.0.3` (versionCode 4) مُبنى وموقّع — نهائي لخط 1.0
+> آخر تحديث: 2026-11-13 · الفرع: `main` · إصدار `1.0.4` (versionCode 5) مُبنى وموقّع — الهوية البصرية الجديدة (§13)
 > المرجع: `docs/05-roadmap.md`. القاعدة المتّبعة: **خطوة = كومت واحد**، وقبل كل كومت تُشغَّل البوابة
 > `./gradlew testDebugUnitTest test lintDebug assembleDebug`.
 
@@ -119,8 +119,11 @@
 | 85 | `7ac08b6` | `feat(i18n): let the operator pick Arabic, English or the system language` |
 | 86 | `fb984e1` | `fix(i18n): lay out the English interface left to right` |
 
-> ⚠️ **لم يُدفع أي شيء إلى GitHub**: كل الكومتات محلية. `git push origin main` يفشل بـ
-> `could not read Username for 'https://github.com'` — لا بيانات اعتماد HTTPS على الجهاز.
+> **تصحيح (2026-11-13):** هذه الملاحظة القديمة لم تعد صحيحة. المستودع
+> `https://github.com/AhmedAlkhawlani/Mizan` عام، و`origin/main` متزامن مع المحلي، وتظهر تشغيلات
+> `Android CI` على GitHub منذ 2026-11-01. **لكن جميع تشغيلات CI الستة حتى 2026-11-08 فاشلة**،
+> وصفحة Releases لا تحوي أي إصدار بعد، والموقع ما زال يعرض 1.0.0. الدفع يتم من Android Studio
+> ببيانات اعتماد المالك؛ لا يُدفع من الطرفية في هذه الجلسة.
 
 ---
 
@@ -1324,3 +1327,31 @@ adb shell run-as com.maknoon.mizan ls databases/
 adb shell run-as com.maknoon.mizan cat databases/mizan.db > /tmp/mizan.db
 sqlite3 -header -column /tmp/mizan.db "SELECT * FROM device_daily;"
 ```
+
+---
+
+## 13) إصدار 1.0.4 — الأيقونة الجديدة تُبنى أخيراً (2026-11-13)
+
+**السبب:** الكومت `955f0db` (2026-11-08 23:20، «the ring, the two arrows and the pearl») غيّر
+طبقات الأيقونة المتجهة وصور `webp` **بعد** وسم `v1.0.3` وبناء APK المنشور. فُحص محتوى
+`dist/releases/1.0.3/Mizan-v1.0.3-Release.apk` بمقارنة بصمات `webp` مع الكومت قبل/بعد:
+يحمل **10/10 من صور الأيقونة القديمة و0 من الجديدة**. أي أن 1.0.3 لم يكن يحمل الهوية الجديدة،
+وهذا أول إصدار يفعل.
+
+| البند | النتيجة |
+|---|---|
+| الإصدار | `versionCode 5` · `versionName 1.0.4` · 2,644,576 بايت |
+| البوابة | `testDebugUnitTest test lintDebug assembleDebug` خضراء · 334 اختباراً، 0 فشل · lint 0 أخطاء / 41 تحذيراً |
+| التوقيع | شهادة `9af970c1…` نفسها لكل إصدارات 1.0.x، فيُثبَّت فوقها بلا فقدان بيانات |
+| الخصوصية | لا إذن `INTERNET` في APK (فُحص بـ`aapt2 dump permissions`) |
+| الأيقونة داخل APK | 5/5 صور `webp` الجديدة، 0/10 القديمة، وطبقات `background`/`foreground`/`monochrome` الثلاث موجودة |
+| بصمة APK | `82b5bd190b00a709c31274cda5c618c9b62de73ec4f5ff5ce830d78e1f21deea` |
+
+**الملفات:** `dist/releases/1.0.4/` (APK + `SHA256SUMS.txt` + ملاحظات عربية/إنجليزية)،
+وتحديث `dist/README.md` و`dist/SHA256SUMS.txt` و`dist/store/` و`fastlane/.../changelogs/5.txt`
+و`README.md` (تصحيح عدد الاختبارات والتحذيرات). تحقّقت بصمات الإصدارات الخمسة كلها بـ`shasum -c`.
+
+**ما لم يُتحقَّق منه:** لم يُثبَّت APK على جهاز حقيقي (القاعدة: لا تثبيت بلا إذن)، فلم تُشاهد
+الأيقونة تحت قصّ المشغّل ولا الطبقة الأحادية على Android 13+ ولا على كثافة منخفضة. لقطات
+`screenshots/` من 1.0.3 ولا تُظهر أيقونة المشغّل، فلم تُعد تصويرها. لا تغيير في القياس أو البيانات
+أو الصلاحيات أو الواجهة. **المرحلة 8 (2.0) ما زالت مخططة ولم يبدأ تنفيذها.**

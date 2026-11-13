@@ -1,43 +1,31 @@
-# Release notes 1.0.3
+# Release notes 1.0.4
 
-Published 2026‑11‑08. A **stable, final** release for the 1.0 line: wording, a redesigned dashboard,
-and display fixes. No data or permission changes.
+Published 2026‑11‑13. A **stable** release carrying the new visual identity only: **no change to measurement, stored data, permissions, or the interface**.
 
 ## New
 
-- **The dashboard now answers “where did my data go?”** — a “Top apps today” card with three apps
-  and relative bars, and a card that shows the daily budget or offers to set one. The cards
-  scroll; the status line and the start/stop control stay pinned so neither can fall off screen.
-- **A “Protected” chip** beside the network chip: the first screen tells you whether the wall is
-  actually up, not merely whether the switch is on.
-- **History states its own scale** — “Busiest day this week” under the chart, so a short bar is
-  not mistaken for an empty one.
+- **A new launcher icon:** a cyan ring holding two solid arrows (data in, data out) with the family pearl at its centre, at (256,256). The previous mark was a balance scale drawn as solid mass — it said "scale", while the app is a data meter that can also block. The new mark says that.
+- **Fully vector layers** for the background, foreground and monochrome layer, so the icon stays sharp at every density and with themed icons on Android 13+. The arrows are filled polygons rather than strokes: stroked ones left a pinhole where shaft meets head at 512px and turned to mush at 48px.
+- **The legacy webp mipmaps** (API < 26) come from the compact artwork `mizan-launcher-compact.svg`, which drops the glow and thickens the ring so the mark still reads when small. `ic_launcher` and `ic_launcher_round` are now identical.
+- **The icon sources live in `design/brand/`** (SVG, `logo.md`, PNG previews), so the mark can be regenerated without leaving the repository.
 
-## Fixes
+## Verified before publishing
 
-- **“مقنّن” became “شبكة محدودة”** everywhere: screens, notifications and the guide. The old word
-  was a literal rendering of “metered” that nobody says.
-- **App names keep their own direction:** “1DM+” was painted “+1DM” inside an Arabic paragraph.
-- **The “blocked apps cannot reach the network” line** used the warning colour while blocking was
-  exactly what the operator asked for — it is green now.
-- **Fraction bars** were drawn in two colours (cyan and pink) and read as two data series, with a
-  stray dot at the end. They are one clean bar now, on the dashboard and in the apps list.
-- **The documented permission list** claimed to be final while the APK also carries two merged
-  library permissions (`WAKE_LOCK` from WorkManager, an internal receiver permission from
-  AndroidX). Both are documented now.
+- Full quality gate: `./gradlew testDebugUnitTest test lintDebug assembleDebug` — **334 tests, 0 failures, lint 0 errors / 41 warnings**.
+- Signed with the same certificate as every 1.0.x release, with **no `INTERNET` permission**.
+- APK contents inspected: **5/5** of the new icon bitmaps present, **0/10** of the old ones, and all three layers `ic_launcher_background`, `ic_launcher_foreground` and `ic_launcher_monochrome` present. Release 1.0.3 did carry the old icon; this is the first build that ships the new one.
 
 ## Install
 
-Installs straight over any earlier release without uninstalling and without losing data: the
-signing certificate is the same.
+Installs straight over 1.0.0 – 1.0.3 without uninstalling and without losing measurements: same signing certificate, higher `versionCode`.
 
 ```text
-APK  SHA-256 : 282a00a2862e7b1a7e336c626ecd6d7e13742883c5e966a373c5fc86e92f7507
+APK  SHA-256 : 82b5bd190b00a709c31274cda5c618c9b62de73ec4f5ff5ce830d78e1f21deea
 signing cert : 9af970c1494188a2485e5a31dad8f5e020a86a742c574165df03e5fbfc25dd1d
-versionCode 4 · versionName 1.0.3 · minSdk 26 · targetSdk 36
+versionCode 5 · versionName 1.0.4 · minSdk 26 · targetSdk 36
 ```
 
 ## Not verified
 
-No new screenshots were taken; `screenshots/` still shows 1.0.0, and both the Guard screen and the
-dashboard have changed since.
+- **This APK has not been installed on a real device** (rule: no install without permission). The icon has therefore not been seen under a launcher mask (round or square, vendor-dependent), as a themed icon on Android 13+, or on a low-density home screen.
+- `screenshots/` still comes from the 1.0.3 build; they are in-app shots and do not show the launcher icon, so no retake was needed for this release.

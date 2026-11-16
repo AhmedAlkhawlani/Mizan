@@ -1,0 +1,1 @@
+Fix: Mizan no longer stops another VPN app silently when opened. If another VPN is running the Guard screen says so, and protection starts only after you confirm in an explicit prompt.

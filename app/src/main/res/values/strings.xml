@@ -97,6 +97,11 @@
     <string name="saver_status_starting">جارٍ تشغيل الحماية…</string>
     <string name="saver_status_stopped">الحماية متوقفة.</string>
     <string name="saver_status_unmetered">متصل بشبكة غير محدودة — التطبيقات المحظورة مسموحة الآن.</string>
+    <string name="saver_status_other_vpn">متوقفة: تطبيق VPN آخر يعمل الآن.</string>
+    <string name="saver_vpn_conflict_title">هناك VPN آخر يعمل</string>
+    <string name="saver_vpn_conflict_body">أندرويد يسمح بـVPN واحد فقط. تشغيل حماية ميزان سيوقف التطبيق الآخر الآن، وستحتاج إلى إعادة تشغيله بنفسك لاحقاً.</string>
+    <string name="saver_vpn_conflict_confirm">تشغيل الحماية</string>
+    <string name="saver_vpn_conflict_cancel">إلغاء</string>
     <string name="saver_local_vpn_pill">VPN محلي</string>
     <string name="saver_vpn_note">اتصال VPN محلي — لا يمر أي شيء عبر سيرفر.</string>
     <string name="saver_network_title">الشبكة الحالية</string>

@@ -19,8 +19,11 @@ import com.maknoon.mizan.app.ShortcutTarget
 import com.maknoon.mizan.app.shortcutTarget
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
+import com.maknoon.mizan.core.domain.saver.SaverAutoStart
+import com.maknoon.mizan.core.domain.saver.saverAutoStart
 import com.maknoon.mizan.monitoring.MonitoringControl
 import com.maknoon.mizan.monitoring.MonitoringStateHolder
+import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverControl
 import com.maknoon.mizan.saver.SaverStateHolder
 import com.maknoon.mizan.sync.AppUsageSyncScheduler
@@ -136,8 +139,18 @@ class MainActivity : ComponentActivity() {
         val appContext = applicationContext
         lifecycleScope.launch {
             val enabled = MizanSettings(appContext).dataSaverEnabled.first()
-            if (enabled && !SaverStateHolder.state.value.serviceRunning) {
-                SaverControl.start(appContext)
+            val running = SaverStateHolder.state.value.serviceRunning
+            // Sampled only while our tunnel is down: a VPN transport then belongs to somebody
+            // else, and starting ours would revoke it without a word.
+            val anotherVpn = !running && OtherVpnDetector.isActive(appContext)
+            when (saverAutoStart(enabled, running, anotherVpn)) {
+                SaverAutoStart.START -> SaverControl.start(appContext)
+                // Never evict another VPN on launch. The Guard screen states why protection is
+                // paused and asks before taking the slot (docs/16 §3).
+                SaverAutoStart.ANOTHER_VPN,
+                SaverAutoStart.DISABLED,
+                SaverAutoStart.RUNNING,
+                -> Unit
             }
         }
     }

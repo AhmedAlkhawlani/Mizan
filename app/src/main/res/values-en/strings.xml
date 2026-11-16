@@ -95,6 +95,11 @@
     <string name="saver_status_starting">Starting protection…</string>
     <string name="saver_status_stopped">Protection is off.</string>
     <string name="saver_status_unmetered">On an unmetered network — blocked apps are allowed for now.</string>
+    <string name="saver_status_other_vpn">Paused: another VPN app is running.</string>
+    <string name="saver_vpn_conflict_title">Another VPN is running</string>
+    <string name="saver_vpn_conflict_body">Android allows only one VPN at a time. Turning on Mizan protection will stop the other app now, and you will need to start it again yourself.</string>
+    <string name="saver_vpn_conflict_confirm">Turn on protection</string>
+    <string name="saver_vpn_conflict_cancel">Cancel</string>
     <string name="saver_local_vpn_pill">Local VPN</string>
     <string name="saver_vpn_note">Local VPN — nothing passes through a server.</string>
     <string name="saver_network_title">Current network</string>

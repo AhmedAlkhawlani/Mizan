@@ -8,6 +8,7 @@ import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.platform.usage.AndroidInstalledAppsSource
 import com.maknoon.mizan.network.ResolvedNetworkHolder
+import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverControl
 import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.saver.SaverStateHolder
@@ -47,6 +48,11 @@ data class SaverUiState(
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
     /** Whether the firewall applies on every connection; on by default (see MizanSettings). */
     val protectEveryNetwork: Boolean = true,
+    /**
+     * Some other app currently owns the single VPN slot, so protection is paused rather than
+     * silently evicting it. Only meaningful while [serviceRunning] is false.
+     */
+    val anotherVpnActive: Boolean = false,
 )
 
 /**
@@ -71,20 +77,32 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     private val writeMutex = Mutex()
     private var applyJob: Job? = null
 
-    private val networkAndTraffic = combine(
+    /** Refreshed on resume; not a flow, because the platform offers no VPN-change callback here. */
+    private val otherVpnActive = MutableStateFlow(false)
+
+    private data class GuardContext(
+        val network: ResolvedNetwork?,
+        val traffic: BlockedTrafficSnapshot,
+        val protectEvery: Boolean,
+        val otherVpn: Boolean,
+    )
+
+    private val guardContext = combine(
         ResolvedNetworkHolder.state,
         SaverTrafficHolder.snapshot,
         settings.protectEveryNetwork,
-    ) { resolved, traffic, protectEvery -> Triple(resolved, traffic, protectEvery) }
+        otherVpnActive,
+    ) { resolved, traffic, protectEvery, otherVpn ->
+        GuardContext(resolved, traffic, protectEvery, otherVpn)
+    }
 
     val uiState: StateFlow<SaverUiState> = combine(
         settings.dataSaverEnabled,
         settings.blockedPackages,
         installed,
         SaverStateHolder.state,
-        networkAndTraffic,
-    ) { enabled, blocked, appsState, runtime, netAndTraffic ->
-        val (resolved, traffic, protectEvery) = netAndTraffic
+        guardContext,
+    ) { enabled, blocked, appsState, runtime, guard ->
         val installedNames = appsState.apps.mapTo(HashSet()) { it.packageName }
         SaverUiState(
             enabled = enabled,
@@ -96,9 +114,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             activeBlockedCount = runtime.blockedCount,
             failure = runtime.failure,
             unmetered = runtime.unmetered,
-            network = resolved,
-            blockedTraffic = traffic,
-            protectEveryNetwork = protectEvery,
+            network = guard.network,
+            blockedTraffic = guard.traffic,
+            protectEveryNetwork = guard.protectEvery,
+            anotherVpnActive = guard.otherVpn,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -109,6 +128,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     init {
         ResolvedNetworkHolder.start(app)
         ResolvedNetworkHolder.refresh()
+        refreshOtherVpn()
 
         viewModelScope.launch {
             val self = app.packageName
@@ -126,7 +146,19 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Re-reads the connection when the screen resumes, in case the callback was too early. */
-    fun refreshNetwork() = ResolvedNetworkHolder.refresh()
+    fun refreshNetwork() {
+        ResolvedNetworkHolder.refresh()
+        refreshOtherVpn()
+    }
+
+    /**
+     * Our own tunnel also reports a VPN transport, so the sample is only taken while the service
+     * is down; otherwise the screen would claim a conflict with itself.
+     */
+    private fun refreshOtherVpn() {
+        otherVpnActive.value =
+            !SaverStateHolder.state.value.serviceRunning && OtherVpnDetector.isActive(app)
+    }
 
     fun setEnabled(enabled: Boolean) {
         viewModelScope.launch {
@@ -145,6 +177,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             // Persist first so the switch stays on while the tunnel is being established.
             settings.setBlockedPackages(runnable)
             settings.setDataSaverEnabled(true)
+            // The operator has just agreed to take the slot (the screen asks first when another
+            // VPN is up), so the stale conflict must not colour the status while we connect.
+            otherVpnActive.value = false
             SaverControl.start(app)
         }
     }

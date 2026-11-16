@@ -25,6 +25,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -73,6 +74,7 @@ import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
+import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.ui.apps.AppIcon
 import com.maknoon.mizan.ui.component.AppTopBar
@@ -100,6 +102,8 @@ fun SaverScreen(
     var pendingEnable by rememberSaveable { mutableStateOf(false) }
     var showingPicker by rememberSaveable { mutableStateOf(false) }
     var consentRefused by rememberSaveable { mutableStateOf(false) }
+    // Taking the only VPN slot from another app is a decision, never a side effect.
+    var vpnConflict by rememberSaveable { mutableStateOf(false) }
 
     val consentLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -136,6 +140,11 @@ fun SaverScreen(
         if (showingPicker || !pendingEnable || uiState.blockedPackages.isEmpty()) {
             return@LaunchedEffect
         }
+        if (!uiState.serviceRunning && OtherVpnDetector.isActive(context)) {
+            pendingEnable = false
+            vpnConflict = true
+            return@LaunchedEffect
+        }
         if (consentGranted) {
             pendingEnable = false
             viewModel.setEnabled(true)
@@ -170,7 +179,11 @@ fun SaverScreen(
 
                 GuardToggleAction.START -> {
                     pendingEnable = false
-                    viewModel.setEnabled(true)
+                    if (!uiState.serviceRunning && OtherVpnDetector.isActive(context)) {
+                        vpnConflict = true
+                    } else {
+                        viewModel.setEnabled(true)
+                    }
                 }
 
                 GuardToggleAction.CHOOSE_APPS -> {
@@ -180,7 +193,11 @@ fun SaverScreen(
 
                 GuardToggleAction.REQUEST_CONSENT -> {
                     pendingEnable = true
-                    launchConsent()
+                    if (!uiState.serviceRunning && OtherVpnDetector.isActive(context)) {
+                        vpnConflict = true
+                    } else {
+                        launchConsent()
+                    }
                 }
             }
         },
@@ -201,6 +218,43 @@ fun SaverScreen(
                 // Closing the picker empty-handed cancels the pending "turn on" request, so a
                 // later tap on an app row cannot switch protection on behind the operator's back.
                 if (uiState.blockedPackages.isEmpty()) pendingEnable = false
+            },
+        )
+    }
+
+    if (vpnConflict) {
+        AlertDialog(
+            onDismissRequest = {
+                vpnConflict = false
+                pendingEnable = false
+            },
+            title = { Text(text = stringResource(R.string.saver_vpn_conflict_title)) },
+            text = { Text(text = stringResource(R.string.saver_vpn_conflict_body)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        vpnConflict = false
+                        if (consentGranted) {
+                            pendingEnable = false
+                            viewModel.setEnabled(true)
+                        } else {
+                            pendingEnable = true
+                            launchConsent()
+                        }
+                    },
+                ) {
+                    Text(text = stringResource(R.string.saver_vpn_conflict_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        vpnConflict = false
+                        pendingEnable = false
+                    },
+                ) {
+                    Text(text = stringResource(R.string.saver_vpn_conflict_cancel))
+                }
             },
         )
     }
@@ -359,6 +413,11 @@ private fun GuardHeader(
             uiState.activeBlockedCount,
         )
 
+        // Said before "starting", which would otherwise stay on screen forever: the tunnel is not
+        // coming up because another VPN owns the slot, not because it is still connecting.
+        uiState.enabled && uiState.anotherVpnActive ->
+            stringResource(R.string.saver_status_other_vpn)
+
         uiState.unmetered -> stringResource(R.string.saver_status_unmetered)
         uiState.enabled -> stringResource(R.string.saver_status_starting)
         else -> stringResource(R.string.saver_status_stopped)
@@ -366,6 +425,7 @@ private fun GuardHeader(
     val statusColor = when {
         failure != null -> MaterialTheme.colorScheme.error
         uiState.active -> MaterialTheme.statusColors.guard
+        uiState.enabled && uiState.anotherVpnActive -> MizanPalette.Warning
         uiState.unmetered -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }

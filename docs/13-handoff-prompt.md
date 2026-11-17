@@ -6,8 +6,8 @@
 
 أنت المهندس المسؤول عن مشروع **Mizan — ميزان**، تطبيق أندرويد أصلي لقياس استهلاك البيانات وحمايتها.
 المستودع: `/Users/ahmdalkhwlany/AndroidStudioProjects/Mizan` (الحزمة `com.maknoon.mizan`، الفرع `main`).
-**خط الأساس الحالي `v1.0.6` (`versionCode 7`)**، والعمل كله الآن في خط 2.0 وفق `docs/16` (النسخة المعدّلة
-2026‑11‑16). الإصدارات المنشورة لا تُعدَّل إلا لإصلاح عطل.
+**خط الأساس الحالي `v1.1.0` (`versionCode 8`)** — مُبنى وموقّع ومُثبَّت ومُختبَر، والعمل التالي 1.2.0
+وفق `docs/16` (النسخة المعدّلة 2026‑11‑16). الإصدارات المنشورة لا تُعدَّل إلا لإصلاح عطل.
 
 **قبل أي كود:** اقرأ بالترتيب
 `README.md` → `docs/12-progress.md` (سجل ما بُني فعلاً) → `docs/16-feature-pack-v2.md` (خطة 2.0)
@@ -80,11 +80,11 @@ WorkManager، التطبيقات وتفصيلها، الميزانيات 80/100�
 | الإصدار | المحتوى | الكومت المطلوب |
 |---|---|---|
 | 1.0.6 | لا استيلاء صامت على VPN + حالة صادقة | `fix(saver): never take the vpn slot silently` |
-| 1.1.0 | نطاق الحجب + شاشة حماية قابلة للاستخدام | `feat(saver): add block scope and usable guard list` |
-| 1.2.0 | الأوضاع والقوائم + التهيئة الأولى | `feat(saver): add modes and first-run presets` |
-| 1.3.0 | نقطة الاتصال + ملفات الشبكات | `feat(history): track hotspot usage` |
-| 1.4.0 | قرارات الاتصال (تنبيه عائم) + الحظر عند 100% | `feat(saver): add connection decisions` |
-| 2.0.0 | حارس الشاشة، التقرير، الهدوء، النسخ، التشخيص | `feat(app): automation and reports` |
+| 1.1.0 ✅ | إعدادات + خمسة تبويبات + نقل الشارة واللغة | `feat(settings): add a settings section and a five-tab shell` |
+| 1.2.0 | الحماية: نطاق الحجب (خلوي/الكل/واي فاي) + بحث + ترتيب بالاستهلاك + تحديد متعدد + تراجع 10ث | `feat(saver): add block scope and a usable guard list` |
+| 1.3.0 | التنبيهات: محرّك القرارات + heads‑up + «مسموح الآن» (نشاط شفاف) | `feat(saver): add connection decisions` |
+| 1.4.0 | نقطة الاتصال (`UID_TETHERING -5`) + ملفات الشبكات بواجهة | `feat(history): track hotspot usage` |
+| 2.0.0 | حارس الشاشة · التقرير الأسبوعي · أوقات الهدوء · نسخ احتياطي · سجل تشخيص · وضع آمن | `feat(app): automation and reports` |
 
 **الترتيب ملزم:** لا يُفتح إصدار قبل تثبيت السابق وتجربته يوماً كاملاً.
 

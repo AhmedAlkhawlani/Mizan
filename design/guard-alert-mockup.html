@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ميزان — تنبيه الحجب والاستثناءات النشطة</title>
+<style>
+  :root{
+    --bg:#07090D; --panel:#0B0E13; --card:#11151C; --card2:#161C25;
+    --line:#232B36; --line2:#2E3845;
+    --text:#F5F7FA; --muted:#8A93A6; --dim:#5F6B7C;
+    --cyan:#22D3EE; --pink:#F472B6; --green:#34D399; --amber:#F59E0B; --red:#EF4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif;
+       padding:32px 20px 60px;line-height:1.55}
+  .wrap{max-width:1180px;margin:0 auto}
+  h1{font-size:21px;font-weight:600;margin:0 0 6px}
+  h2{font-size:14px;font-weight:600;margin:38px 0 4px;padding-top:22px;border-top:1px solid var(--line)}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 4px}
+  .note{color:var(--dim);font-size:11.5px;margin:0 0 24px}
+  .grid{display:flex;gap:22px;flex-wrap:wrap;align-items:flex-start}
+  .col{flex:1 1 260px;min-width:250px}
+  .cap{font-size:12.5px;color:var(--muted);margin:0 0 10px;min-height:34px}
+  .cap b{color:var(--text);font-weight:600}
+  .tag{display:inline-block;font-size:9.5px;padding:1px 6px;border-radius:6px;
+       border:1px solid var(--line2);color:var(--dim);margin-inline-start:4px}
+  .tag.now{border-color:#1E4B55;color:var(--cyan)}
+  .tag.later{border-color:#4A3016;color:var(--amber)}
+  .phone{position:relative;width:100%;max-width:280px;height:500px;margin:0 auto;
+         background:var(--panel);border:1px solid var(--line);border-radius:30px;overflow:hidden}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:26px;display:flex;
+             align-items:center;justify-content:space-between;padding:0 14px;
+             font-size:10px;color:var(--dim);z-index:5}
+  .appbg{position:absolute;inset:0;display:flex;flex-direction:column;
+         align-items:center;justify-content:center;gap:10px;color:#39424F;font-size:11.5px}
+  .appmark{width:58px;height:58px;border-radius:16px;background:#171E28;
+           display:flex;align-items:center;justify-content:center;font-size:23px;color:#2C3542}
+
+  .heads{position:absolute;top:32px;left:9px;right:9px;background:var(--card2);
+         border:1px solid var(--line2);border-radius:17px;padding:11px 12px;z-index:6}
+  .hrow{display:flex;align-items:center;gap:8px;margin-bottom:5px}
+  .appicon{width:24px;height:24px;border-radius:7px;display:flex;align-items:center;
+           justify-content:center;font-size:11px;font-weight:700;flex:none}
+  .red{background:#3A1214;color:#FF6B6B;border:1px solid #5A1D20}
+  .green{background:#0F2E22;color:#34D399;border:1px solid #1C4A38}
+  .amber{background:#2A1A0C;color:#F59E0B;border:1px solid #4A3016}
+  .hmeta{font-size:9.5px;color:var(--dim);margin-inline-start:auto}
+  .htitle{font-size:12px;font-weight:600;margin:0 0 2px}
+  .hbody{font-size:10.5px;color:var(--muted);margin:0 0 9px}
+  .actions{display:flex;gap:5px;flex-wrap:wrap}
+  .btn{font-size:10px;padding:5px 8px;border-radius:8px;border:1px solid var(--line2);
+       color:var(--text);background:transparent;white-space:nowrap;font-family:inherit}
+  .btn.primary{background:var(--cyan);border-color:var(--cyan);color:#062A31;font-weight:600}
+  .btn.ghost{color:var(--muted)}
+
+  /* shade */
+  .shade{position:absolute;top:0;left:0;right:0;background:#0C1017;
+         border-bottom:1px solid var(--line);padding:30px 10px 14px;z-index:6}
+  .tiles{display:flex;gap:6px;margin-bottom:10px}
+  .tile{flex:1;height:22px;border-radius:7px;background:#141A23;border:1px solid var(--line)}
+  .notif{background:var(--card2);border:1px solid var(--line2);border-radius:14px;
+         padding:9px 10px;margin-bottom:7px}
+  .nhead{display:flex;align-items:center;gap:7px;margin-bottom:3px}
+  .ntitle{font-size:10.5px;font-weight:600}
+  .nbody{font-size:10px;color:var(--muted);margin:0 0 7px}
+  .nactions{display:flex;gap:5px}
+
+  /* translucent sheet over another app */
+  .scrim{position:absolute;inset:0;background:rgba(3,5,8,.55);z-index:5}
+  .sheet{position:absolute;left:7px;right:7px;bottom:7px;background:var(--card);
+         border:1px solid var(--line2);border-radius:20px;padding:10px 13px 14px;z-index:7}
+  .handle{width:34px;height:4px;border-radius:99px;background:#2B3440;margin:0 auto 10px}
+  .stitle{font-size:12px;font-weight:600;margin:0 0 1px}
+  .ssub{font-size:9.5px;color:var(--dim);margin:0 0 8px}
+  .current{display:flex;align-items:center;gap:8px;background:#101A1E;border:1px solid #1E4B55;
+           border-radius:11px;padding:8px 9px;margin-bottom:9px}
+  .cname{font-size:10.5px}
+  .cstate{font-size:9px;color:var(--amber)}
+  .arow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px solid var(--line)}
+  .aname{font-size:11px}
+  .atime{font-size:9.5px;color:var(--amber);margin-inline-start:auto}
+  .aend{font-size:9.5px;color:var(--cyan);border:1px solid #1E4B55;border-radius:7px;padding:3px 7px}
+
+  /* overlay (deferred) */
+  .overlay{position:absolute;top:50%;left:14px;right:14px;transform:translateY(-50%);
+           background:var(--card);border:1px solid var(--line2);border-radius:20px;padding:16px;z-index:7}
+  .obig{width:46px;height:46px;border-radius:13px;display:flex;align-items:center;
+        justify-content:center;font-size:19px;font-weight:700;margin:0 auto 9px}
+  .otitle{font-size:13px;font-weight:600;text-align:center;margin:0 0 3px}
+  .obody{font-size:10.5px;color:var(--muted);text-align:center;margin:0 0 12px}
+  .ostack{display:flex;flex-direction:column;gap:6px}
+  .ostack .btn{text-align:center;padding:8px}
+
+  /* lifecycle */
+  .steps{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}
+  .step{flex:1 1 190px;background:var(--card);border:1px solid var(--line);
+        border-radius:14px;padding:13px 15px}
+  .step .n{font-size:10px;color:var(--cyan);font-weight:600;margin-bottom:4px}
+  .step .t{font-size:12px;font-weight:600;margin-bottom:3px}
+  .step .d{font-size:11px;color:var(--muted)}
+
+  /* settings */
+  .panel{background:var(--card);border:1px solid var(--line);border-radius:16px;
+         padding:16px 18px;margin-top:16px}
+  .ptitle{font-size:13px;font-weight:600;margin:0 0 2px}
+  .psub{font-size:11.5px;color:var(--dim);margin:0 0 12px}
+  .opt{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+  .opt:first-of-type{border-top:0}
+  .radio{width:15px;height:15px;border-radius:50%;border:1.5px solid var(--line2);
+         margin-top:2px;flex:none}
+  .radio.on{border-color:var(--cyan);background:radial-gradient(circle,var(--cyan) 0 3.5px,transparent 4px)}
+  .radio.off{opacity:.4}
+  .olabel{font-size:12.5px}
+  .ohint{font-size:10.5px;color:var(--dim)}
+  .warn{font-size:10.5px;color:var(--amber);margin-top:10px}
+  .rules{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+  .rule{flex:1 1 240px;background:#0E141C;border:1px solid var(--line);border-radius:12px;
+        padding:11px 13px;font-size:11px;color:var(--muted)}
+  .rule b{color:var(--text);font-weight:600}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>تنبيه الحجب والاستثناءات النشطة</h1>
+  <p class="sub">قرار واحد، يُعرض على أربعة أسطح — والأول هو المعتمد الآن.</p>
+  <p class="note">نموذج تصميمي فقط، وليس لقطة من التطبيق. الأيقونات رموز.</p>
+
+  <div class="grid">
+    <div class="col">
+      <p class="cap"><b>١ · تنبيه علوي</b><span class="tag now">المعتمد</span><br>يظهر مرة واحدة عند دخول تطبيق محظور</p>
+      <div class="phone">
+        <div class="statusbar"><span>٩:٤١</span><span>VPN</span></div>
+        <div class="appbg"><div class="appmark">▶</div><span>يوتيوب — لا يوجد اتصال</span></div>
+        <div class="heads">
+          <div class="hrow">
+            <div class="appicon red">▶</div>
+            <span style="font-size:11px;font-weight:600">ميزان</span>
+            <span class="hmeta">الآن</span>
+          </div>
+          <p class="htitle">يوتيوب محظور الآن</p>
+          <p class="hbody">حماية ميزان تمنعه من الشبكة. تريد السماح مؤقتاً؟</p>
+          <div class="actions">
+            <button class="btn primary">سماح للجلسة</button>
+            <button class="btn">١٥ دقيقة</button>
+            <button class="btn ghost">إبقاء محظوراً</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <p class="cap"><b>٢ · لوحة الإشعارات</b><span class="tag now">المعتمد</span><br>زر «مسموح الآن» دائم على إشعار الحماية</p>
+      <div class="phone">
+        <div class="shade">
+          <div class="tiles"><div class="tile"></div><div class="tile"></div><div class="tile"></div><div class="tile"></div></div>
+          <div class="notif">
+            <div class="nhead">
+              <div class="appicon green">🛡</div>
+              <span class="ntitle">ميزان · الحماية تعمل</span>
+            </div>
+            <p class="nbody">٣ تطبيقات محجوبة · ١٢٠ م.ب أوقفها الجدار</p>
+            <div class="nactions">
+              <button class="btn primary">مسموح الآن</button>
+              <button class="btn ghost">إيقاف</button>
+            </div>
+          </div>
+          <div class="notif">
+            <div class="nhead">
+              <div class="appicon red">▶</div>
+              <span class="ntitle">يوتيوب محظور الآن</span>
+              <span class="hmeta">الآن</span>
+            </div>
+            <p class="nbody">حماية ميزان تمنعه من الشبكة</p>
+            <div class="nactions">
+              <button class="btn">سماح للجلسة</button>
+              <button class="btn">١٥ دقيقة</button>
+            </div>
+          </div>
+        </div>
+        <div class="appbg" style="justify-content:flex-end;padding-bottom:60px">
+          <span style="font-size:10px;color:#2C3542">التطبيق الذي كنت فيه</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <p class="cap"><b>٣ · مسموح الآن</b><span class="tag now">المعتمد</span><br>ورقة شفافة فوق أي تطبيق — بلا خروج منه</p>
+      <div class="phone">
+        <div class="statusbar"><span>٩:٤١</span><span>VPN</span></div>
+        <div class="appbg"><div class="appmark">🎮</div><span>لعبة تعمل في الخلفية</span></div>
+        <div class="scrim"></div>
+        <div class="sheet">
+          <div class="handle"></div>
+          <p class="stitle">مسموح الآن</p>
+          <p class="ssub">تنتهي هذه الاستثناءات وحدها</p>
+          <div class="current">
+            <div class="appicon red">▶</div>
+            <div style="flex:1">
+              <div class="cname">التطبيق الذي كنت فيه: يوتيوب</div>
+              <div class="cstate">محظور الآن</div>
+            </div>
+            <span class="aend">اسمح له</span>
+          </div>
+          <div class="arow">
+            <div class="appicon red">▶</div>
+            <span class="aname">يوتيوب</span>
+            <span class="atime">١٢ دقيقة</span>
+            <span class="aend">إنهاء</span>
+          </div>
+          <div class="arow">
+            <div class="appicon green">✆</div>
+            <span class="aname">واتساب</span>
+            <span class="atime" style="color:var(--green)">حتى الخروج</span>
+            <span class="aend">إنهاء</span>
+          </div>
+          <div class="arow">
+            <div class="appicon amber">◈</div>
+            <span class="aname">محفظة جيب</span>
+            <span class="atime" style="color:var(--green)">دائم</span>
+            <span class="aend" style="color:var(--dim);border-color:var(--line)">—</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <p class="cap"><b>٤ · نافذة عائمة</b><span class="tag later">مؤجل</span><br>تحتاج «الرسم فوق التطبيقات» — تُدرس لاحقاً</p>
+      <div class="phone" style="opacity:.55">
+        <div class="statusbar"><span>٩:٤١</span><span>VPN</span></div>
+        <div class="appbg"><div class="appmark">▶</div><span>يوتيوب</span></div>
+        <div class="scrim"></div>
+        <div class="overlay">
+          <div class="obig red">▶</div>
+          <p class="otitle">يوتيوب محظور</p>
+          <p class="obody">أوقفه ميزان عن الشبكة. اختر ما يناسبك الآن.</p>
+          <div class="ostack">
+            <button class="btn primary">سماح لهذه الجلسة فقط</button>
+            <button class="btn">سماح ١٥ دقيقة</button>
+            <button class="btn ghost">إبقاء محظوراً</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <h2>دورة حياة التنبيه العلوي</h2>
+  <p class="sub">مرة واحدة لكل دخول — ولا يتكرر لنفس التطبيق خلال ٣٠ دقيقة.</p>
+  <div class="steps">
+    <div class="step"><div class="n">١</div><div class="t">تفتح تطبيقاً محظوراً</div><div class="d">يظهر التنبيه فوق الشاشة خلال ثانية إلى ثانيتين.</div></div>
+    <div class="step"><div class="n">٢</div><div class="t">يتلاشى بعد ~٥ ثوانٍ</div><div class="d">إن تجاهلته يختفي من الشاشة، ويبقى في اللوحة.</div></div>
+    <div class="step"><div class="n">٣</div><div class="t">«إبقاء محظوراً» يكتمه</div><div class="d">لا يظهر مرة أخرى حتى تخرج من التطبيق.</div></div>
+    <div class="step"><div class="n">٤</div><div class="t">تريد القرار لاحقاً؟</div><div class="d">اسحب اللوحة ← «مسموح الآن» ← اسمح أو أنهِ.</div></div>
+  </div>
+
+  <h2>قواعد تمنع الإزعاج</h2>
+  <div class="rules">
+    <div class="rule"><b>لا تكرار:</b> تنبيه واحد لكل دخول، وفترة صمت ٣٠ دقيقة لنفس التطبيق.</div>
+    <div class="rule"><b>لا مفاجأة:</b> لا تنبيه للتطبيقات التي سمحت لها صراحةً أو التي اخترت تركها محظورة.</div>
+    <div class="rule"><b>لا ضجيج:</b> لا تنبيه أثناء إطفاء الشاشة، ولا أكثر من تنبيه واحد كل ٣٠ ثانية.</div>
+    <div class="rule"><b>مفتاح عام:</b> «كتم تنبيهات الحجب» في الإعدادات يوقفها كلها فوراً.</div>
+  </div>
+
+  <div class="panel">
+    <p class="ptitle">الإعدادات ← طريقة التنبيه</p>
+    <p class="psub">خيار واحد يُفعَّل في كل مرة</p>
+    <div class="opt">
+      <div class="radio on"></div>
+      <div><div class="olabel">تنبيه علوي (موصى به)</div>
+           <div class="ohint">بلا صلاحيات إضافية، ويختفي وحده بعد ثوانٍ.</div></div>
+    </div>
+    <div class="opt">
+      <div class="radio off"></div>
+      <div><div class="olabel">بلا تنبيه — الحجب صامت</div>
+           <div class="ohint">تعتمد على شاشة الحماية و«مسموح الآن» وحدها.</div></div>
+    </div>
+    <div class="opt">
+      <div class="radio off"></div>
+      <div><div class="olabel">نافذة عائمة <span class="tag later">قريباً</span></div>
+           <div class="ohint">تحتاج إذن «الرسم فوق التطبيقات».</div></div>
+    </div>
+    <p class="warn">إن رُفض إذن النافذة العائمة لاحقاً، يعود ميزان تلقائياً إلى التنبيه العلوي.</p>
+  </div>
+</div>
+</body>
+</html>

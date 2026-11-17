@@ -18,7 +18,7 @@ It measures your usage, shows the live network speed, and warns you before a lim
 💬 Channel: https://t.me/maknoonsoft
 🌐 Website: https://ahmedalkhawlani.github.io/maknoonApp/
 
-Version 1.0.6 · Android 8.0+ · completely free, with no ads.
+Version 1.1.0 · Android 8.0+ · completely free, with no ads.
 
 ## 2) Long website description
 

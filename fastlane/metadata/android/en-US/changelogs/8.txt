@@ -1,0 +1,1 @@
+New: a real Settings screen and a fifth tab in the bottom bar, and the gear is gone from Home. The status-bar badge and the language each got a screen of their own, with a larger preview so you can see the difference before choosing. Anyone who installed Mizan earlier keeps the badge shape they picked.

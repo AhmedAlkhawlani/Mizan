@@ -130,19 +130,41 @@ class MizanSettings(context: Context) {
     }
 
     /**
-     * Which template the badge draws. Raised is the default because it gives the digits the full
-     * height of the slot; an unknown stored value falls back to it rather than crashing.
+     * Which template the badge draws. The unit-under-the-figure shape is the default for a new
+     * install because it is the only one that stays legible when the unit is a full `KB/s`; an
+     * unknown stored value falls back to it rather than crashing.
      */
     val statusBarBadgeStyle: Flow<SpeedBadgeStyle> = store.data
         .map { preferences ->
             preferences[STATUS_BAR_BADGE_STYLE]
                 ?.let { stored -> SpeedBadgeStyle.entries.firstOrNull { it.name == stored } }
-                ?: SpeedBadgeStyle.RAISED
+                ?: SpeedBadgeStyle.UNDER
         }
         .distinctUntilChanged()
 
     suspend fun setStatusBarBadgeStyle(style: SpeedBadgeStyle) {
         store.edit { preferences -> preferences[STATUS_BAR_BADGE_STYLE] = style.name }
+    }
+
+    /**
+     * Pins the old default for anyone who already uses the app, so the new default only ever
+     * applies to a fresh install.
+     *
+     * The badge key is absent for both groups, so presence of any other stored preference is the
+     * signal that this device has run Mizan before; onboarding in particular is written for every
+     * install that ever reached the dashboard. Idempotent: an existing badge choice is untouched.
+     */
+    suspend fun pinLegacyBadgeStyleForExistingInstall() {
+        store.edit { preferences ->
+            if (preferences[STATUS_BAR_BADGE_STYLE] != null) return@edit
+            val ranBefore = preferences[ONBOARDING_COMPLETED] != null ||
+                preferences[DATA_SAVER_ENABLED] != null ||
+                preferences[CYCLE_START_DAY] != null ||
+                preferences[MONITORING_ENABLED] != null
+            if (ranBefore) {
+                preferences[STATUS_BAR_BADGE_STYLE] = SpeedBadgeStyle.RAISED.name
+            }
+        }
     }
 
     /**

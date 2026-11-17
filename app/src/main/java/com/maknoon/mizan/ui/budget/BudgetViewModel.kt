@@ -10,8 +10,6 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.maknoon.mizan.core.data.db.BudgetEntity
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
 import com.maknoon.mizan.core.data.settings.MizanSettings
-import com.maknoon.mizan.core.data.settings.SpeedBadgeStyle
-import com.maknoon.mizan.core.data.settings.StatusBarSpeedMode
 import com.maknoon.mizan.core.domain.budget.BudgetPeriod
 import com.maknoon.mizan.core.domain.budget.BudgetScope
 import com.maknoon.mizan.core.domain.budget.DEVICE_TARGET_ID
@@ -48,32 +46,19 @@ class BudgetViewModel(application: Application) : AndroidViewModel(application) 
     private val persistMutex = Mutex()
 
     val uiState: StateFlow<BudgetUiState> = combine(
-        combine(
-            dao.observeDevice(),
-            settings.cycleStartDay,
-            dailyText,
-            monthlyText,
-            combine(dailyUnit, monthlyUnit) { daily, monthly -> daily to monthly },
-        ) { budgets, cycleStartDay, daily, monthly, units ->
-            budgetUiState(
-                budgets = budgets,
-                cycleStartDay = cycleStartDay,
-                dailyText = daily,
-                monthlyText = monthly,
-                dailyUnit = units.first,
-                monthlyUnit = units.second,
-            )
-        },
-        settings.statusBarSpeedMode,
-        settings.statusBarShowBytes,
-        settings.statusBarBadgeStyle,
-        settings.statusBarBoldGlyphs,
-    ) { state, statusBarIcon, showBytes, style, bold ->
-        state.copy(
-            statusBarIcon = statusBarIcon,
-            statusBarShowBytes = showBytes,
-            statusBarStyle = style,
-            statusBarBoldGlyphs = bold,
+        dao.observeDevice(),
+        settings.cycleStartDay,
+        dailyText,
+        monthlyText,
+        combine(dailyUnit, monthlyUnit) { daily, monthly -> daily to monthly },
+    ) { budgets, cycleStartDay, daily, monthly, units ->
+        budgetUiState(
+            budgets = budgets,
+            cycleStartDay = cycleStartDay,
+            dailyText = daily,
+            monthlyText = monthly,
+            dailyUnit = units.first,
+            monthlyUnit = units.second,
         )
     }.stateIn(
         scope = viewModelScope,
@@ -126,23 +111,6 @@ class BudgetViewModel(application: Application) : AndroidViewModel(application) 
 
     fun setCycleStartDay(day: Int) {
         viewModelScope.launch { settings.setCycleStartDay(day) }
-    }
-
-    /** The service reads this preference and redraws its icon on the next sample. */
-    fun setStatusBarSpeedMode(mode: StatusBarSpeedMode) {
-        viewModelScope.launch { settings.setStatusBarSpeedMode(mode) }
-    }
-
-    fun setStatusBarShowBytes(showBytes: Boolean) {
-        viewModelScope.launch { settings.setStatusBarShowBytes(showBytes) }
-    }
-
-    fun setStatusBarBadgeStyle(style: SpeedBadgeStyle) {
-        viewModelScope.launch { settings.setStatusBarBadgeStyle(style) }
-    }
-
-    fun setStatusBarBoldGlyphs(bold: Boolean) {
-        viewModelScope.launch { settings.setStatusBarBoldGlyphs(bold) }
     }
 
     /** An unparsable keystroke is ignored: the stored limit keeps its last valid value. */

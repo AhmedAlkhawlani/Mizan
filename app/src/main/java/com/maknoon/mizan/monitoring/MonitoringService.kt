@@ -112,6 +112,11 @@ class MonitoringService : Service() {
             settings.statusBarShowBytes.collect { showBytes -> statusBarShowBytes = showBytes }
         }
         scope.launch {
+            // Pinned before the first style read, because this service is started by the boot
+            // receiver and by the shortcut without the dashboard ever opening: a returning
+            // operator would otherwise be handed the default meant for a fresh install.
+            // Idempotent, so whoever already chose a shape keeps it.
+            runCatching { settings.pinLegacyBadgeStyleForExistingInstall() }
             settings.statusBarBadgeStyle.collect { style -> statusBarStyle = style }
         }
         scope.launch {

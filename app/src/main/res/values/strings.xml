@@ -8,6 +8,7 @@
     <string name="nav_apps">التطبيقات</string>
     <string name="nav_saver">الحماية</string>
     <string name="nav_history">السجل</string>
+    <string name="nav_settings">الإعدادات</string>
 
     <string name="shortcut_apps_short">التطبيقات</string>
     <string name="shortcut_apps_long">فتح استهلاك التطبيقات</string>
@@ -36,8 +37,6 @@
     <string name="history_peak_day">أعلى يوم في الأسبوع: %1$s</string>
     <string name="dashboard_start">بدء القياس</string>
     <string name="dashboard_stop">إيقاف القياس</string>
-    <string name="dashboard_budget_settings">إعدادات الميزانية</string>
-    <string name="dashboard_about">عن ميزان</string>
     <string name="dashboard_budget_line">%1$s من %2$s</string>
 
     <!-- بطاقة دعم مشاريع مكنون: tones from about_team_identity / about_team_mission.
@@ -227,6 +226,36 @@
     <string name="settings_status_icon_weight">خط غامق</string>
     <string name="settings_status_icon_weight_note">عند الإيقاف يصبح الخط نحيفاً وأهدأ، لكنه أقل وضوحاً بجانب أيقونات الشريط.</string>
 
+    <string name="settings_title">الإعدادات</string>
+    <string name="settings_subtitle">كل ما يضبط ميزان، في مكان واحد</string>
+    <string name="settings_back">رجوع</string>
+    <string name="settings_section_budget">الميزانية</string>
+    <string name="settings_section_display">العرض</string>
+    <string name="settings_section_app">التطبيق</string>
+    <string name="settings_section_soon">قادم قريباً</string>
+    <string name="settings_soon">قريباً</string>
+    <string name="settings_row_budget_title">الميزانية والدورة</string>
+    <string name="settings_row_budget_subtitle">السقف اليومي والشهري ويوم بداية الدورة</string>
+    <string name="settings_row_badge_title">شارة شريط الحالة</string>
+    <string name="settings_row_badge_subtitle">السرعة بجانب الساعة: الشكل والخط والوحدة</string>
+    <string name="settings_row_language_title">اللغة</string>
+    <string name="settings_row_language_subtitle">العربية أو الإنجليزية أو لغة النظام</string>
+    <string name="settings_row_about_title">عن ميزان</string>
+    <string name="settings_row_about_subtitle">الهوية والخصوصية وفريق مَكْنُون</string>
+    <string name="settings_row_help_title">دليل الاستخدام</string>
+    <string name="settings_row_help_subtitle">ماذا تعني كل شاشة وكل رقم</string>
+    <string name="settings_row_profiles_title">ملفات الشبكات</string>
+    <string name="settings_row_profiles_subtitle">قواعد مختلفة لكل نوع اتصال</string>
+    <string name="settings_row_quiet_title">أوقات الهدوء</string>
+    <string name="settings_row_quiet_subtitle">كتم التنبيهات في ساعات محددة</string>
+    <string name="settings_row_backup_title">نسخ احتياطي واستيراد</string>
+    <string name="settings_row_backup_subtitle">إعداداتك وقوائمك في ملف واحد</string>
+    <string name="settings_badge_title">شارة شريط الحالة</string>
+    <string name="settings_badge_subtitle">شكل السرعة بجانب الساعة، مع معاينة قبل الاختيار</string>
+    <string name="settings_badge_launcher_title">لا تظهر الشارة على سامسونج؟</string>
+    <string name="settings_badge_launcher_body">بعض إصدارات One UI تعرض «عدد الإشعارات فقط» في شريط الحالة، فتختفي أيقونة السرعة. افتح إعدادات ← الإشعارات ← شريط الحالة ← إظهار أيقونات الإشعارات، واختر «الكل» أو «أحدث ٣». ميزان يعمل في الحالتين؛ الشارة وحدها هي المخفية.</string>
+    <string name="settings_language_subtitle">تُطبَّق فوراً على الشاشات والإشعارات والودجات</string>
+
     <string name="history_export_title">تصدير البيانات</string>
     <string name="history_export_body">ملف CSV بكل الأيام المسجّلة. يختار النظام مكان الحفظ، فلا يحتاج التطبيق إلى صلاحية تخزين.</string>
     <string name="history_export_action">حفظ ملف CSV</string>
@@ -325,7 +354,6 @@
     <string name="about_team_website_handle" translatable="false">ahmedalkhawlani.github.io/maknoonApp</string>
     <string name="about_help_open">دليل الاستخدام</string>
     <string name="about_language_title">لغة التطبيق</string>
-    <string name="about_language_body">تُطبَّق فوراً على الشاشات والإشعارات والودجات.</string>
     <string name="about_language_arabic" translatable="false">العربية</string>
     <string name="about_language_english" translatable="false">English</string>
     <string name="about_language_system">حسب النظام</string>

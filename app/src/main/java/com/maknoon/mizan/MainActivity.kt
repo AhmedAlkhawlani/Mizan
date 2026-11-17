@@ -56,6 +56,11 @@ class MainActivity : ComponentActivity() {
             // that write and could restart the service the operator asked to stop.
             if (!stoppedByShortcut) resumeMonitoringIfRequested()
             resumeSaverIfRequested()
+            // Keeps the old badge shape for anyone who already uses the app, so the new default
+            // reaches fresh installs only (docs/16 §4).
+            lifecycleScope.launch {
+                MizanSettings(applicationContext).pinLegacyBadgeStyleForExistingInstall()
+            }
             // The periodic registration is idempotent; the one-time run makes opening the app
             // refresh the per-app figures instead of waiting up to a quarter of an hour.
             AppUsageSyncScheduler.schedule(applicationContext)

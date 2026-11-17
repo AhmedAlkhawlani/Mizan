@@ -1,8 +1,6 @@
 package com.maknoon.mizan.ui.budget
 
 import com.maknoon.mizan.core.data.db.BudgetEntity
-import com.maknoon.mizan.core.data.settings.SpeedBadgeStyle
-import com.maknoon.mizan.core.data.settings.StatusBarSpeedMode
 import com.maknoon.mizan.core.domain.budget.BudgetPeriod
 import com.maknoon.mizan.core.domain.budget.BudgetScope
 import com.maknoon.mizan.core.domain.cycle.BillingCycleCalculator
@@ -25,15 +23,16 @@ enum class BudgetUnit(val bytesPerUnit: Double) {
     GIGABYTES(1_000_000_000.0),
 }
 
-/** Everything the Budget screen draws: the two device caps, the cycle day and the icon style. */
+/**
+ * Everything the Budget screen draws: the two device caps and the cycle day.
+ *
+ * The status-bar badge used to live here as well, which made a budget screen own a display
+ * preference. It moved to Settings (docs/16 §4).
+ */
 data class BudgetUiState(
     val daily: BudgetFieldUi = BudgetFieldUi(),
     val monthly: BudgetFieldUi = BudgetFieldUi(),
     val cycleStartDay: Int = BillingCycleCalculator.MIN_START_DAY,
-    val statusBarIcon: StatusBarSpeedMode = StatusBarSpeedMode.DOWNLOAD,
-    val statusBarShowBytes: Boolean = false,
-    val statusBarStyle: SpeedBadgeStyle = SpeedBadgeStyle.RAISED,
-    val statusBarBoldGlyphs: Boolean = true,
 )
 
 /**
@@ -49,7 +48,6 @@ internal fun budgetUiState(
     cycleStartDay: Int,
     dailyText: String? = null,
     monthlyText: String? = null,
-    statusBarIcon: StatusBarSpeedMode = StatusBarSpeedMode.DOWNLOAD,
     dailyUnit: BudgetUnit? = null,
     monthlyUnit: BudgetUnit? = null,
 ): BudgetUiState {
@@ -62,7 +60,6 @@ internal fun budgetUiState(
             monthlyUnit,
         ),
         cycleStartDay = BillingCycleCalculator.normalizedStartDay(cycleStartDay),
-        statusBarIcon = statusBarIcon,
     )
 }
 

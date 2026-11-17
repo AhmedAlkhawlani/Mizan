@@ -27,7 +27,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -75,14 +74,14 @@ private val NeonUp = Color(0xFFFF4081)
  * The live dashboard from docs/04: download and upload rates, today's total, the status of the
  * monitor and a single start/stop control.
  *
- * The header belongs to the screen (concept board): the app name, a glowing metered/unmetered
- * chip and the budget-settings shortcut replace the old global top bar.
+ * The header belongs to the screen (concept board): the app name and a glowing metered/unmetered
+ * chip replace the old global top bar. Configuration lives in the Settings tab, so the header
+ * carries no gear and no info button.
  */
 @Composable
 fun DashboardScreen(
     modifier: Modifier = Modifier,
     onOpenBudget: () -> Unit = {},
-    onOpenAbout: () -> Unit = {},
     viewModel: DashboardViewModel = viewModel(
         factory = DashboardViewModel.factory(
             LocalContext.current.applicationContext as Application,
@@ -112,7 +111,6 @@ fun DashboardScreen(
         },
         onStop = { MonitoringControl.stop(context) },
         onOpenBudget = onOpenBudget,
-        onOpenAbout = onOpenAbout,
         modifier = modifier,
     )
 }
@@ -124,7 +122,6 @@ internal fun DashboardContent(
     onStop: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenBudget: () -> Unit = {},
-    onOpenAbout: () -> Unit = {},
 ) {
     Column(modifier = modifier.fillMaxSize()) {
         AppTopBar {
@@ -140,21 +137,6 @@ internal fun DashboardContent(
                 uiState.guardProtected?.let { protected ->
                     Spacer(Modifier.size(6.dp))
                     GuardChip(protected = protected)
-                }
-                Spacer(Modifier.weight(1f))
-                IconButton(onClick = onOpenBudget) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_settings),
-                        contentDescription = stringResource(R.string.dashboard_budget_settings),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                IconButton(onClick = onOpenAbout) {
-                    Icon(
-                        painter = painterResource(R.drawable.ic_info),
-                        contentDescription = stringResource(R.string.dashboard_about),
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
                 }
             }
         }

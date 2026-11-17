@@ -38,9 +38,16 @@ import com.maknoon.mizan.ui.help.HelpScreen
 import com.maknoon.mizan.ui.history.HistoryScreen
 import com.maknoon.mizan.ui.onboarding.OnboardingScreen
 import com.maknoon.mizan.ui.saver.SaverScreen
+import com.maknoon.mizan.ui.settings.LanguageScreen
+import com.maknoon.mizan.ui.settings.SettingsScreen
+import com.maknoon.mizan.ui.settings.StatusBadgeScreen
 
 /**
- * The four top-level destinations of the shell in docs/04.
+ * The five top-level destinations of the shell in docs/04.
+ *
+ * Settings is a destination rather than a gear in the dashboard header: the header sits under
+ * the thumb's reach on a large phone, and the gear used to open the budget editor while hiding
+ * the language and the guide two levels deep.
  */
 enum class MizanDestination(
     val route: String,
@@ -51,15 +58,22 @@ enum class MizanDestination(
     Apps("apps", R.string.nav_apps, R.drawable.ic_apps),
     Saver("saver", R.string.nav_saver, R.drawable.ic_shield),
     History("history", R.string.nav_history, R.drawable.ic_history),
+    Settings("settings", R.string.nav_settings, R.drawable.ic_settings),
 }
 
 /** Per-app detail, reached from a row in the Apps list. */
 private const val APP_DETAIL_ROUTE = "apps/detail/{packageName}"
 
-/** The budget and cycle editor, reached from the dashboard's budget action (docs/04). */
+/** The budget and cycle editor, reached from Settings and the dashboard's budget prompt. */
 internal const val BUDGET_ROUTE = "budget"
 
-/** The about screen, reached from the dashboard header beside the budget action. */
+/** The status-bar badge editor, a Settings section of its own. */
+internal const val BADGE_ROUTE = "settings/badge"
+
+/** The language switch, lifted out of the About screen. */
+internal const val LANGUAGE_ROUTE = "settings/language"
+
+/** The about screen, reached from Settings. */
 internal const val ABOUT_ROUTE = "about"
 
 /** The in-app guide, reached from the about screen. */
@@ -149,9 +163,6 @@ fun MizanApp(
                     onOpenBudget = {
                         navController.navigate(BUDGET_ROUTE) { launchSingleTop = true }
                     },
-                    onOpenAbout = {
-                        navController.navigate(ABOUT_ROUTE) { launchSingleTop = true }
-                    },
                 )
             }
             composable(MizanDestination.Apps.route) {
@@ -170,7 +181,32 @@ fun MizanApp(
             }
             composable(MizanDestination.History.route) { HistoryScreen() }
             composable(MizanDestination.Saver.route) { SaverScreen() }
+            composable(MizanDestination.Settings.route) {
+                SettingsScreen(
+                    onOpenBudget = {
+                        navController.navigate(BUDGET_ROUTE) { launchSingleTop = true }
+                    },
+                    onOpenBadge = {
+                        navController.navigate(BADGE_ROUTE) { launchSingleTop = true }
+                    },
+                    onOpenLanguage = {
+                        navController.navigate(LANGUAGE_ROUTE) { launchSingleTop = true }
+                    },
+                    onOpenAbout = {
+                        navController.navigate(ABOUT_ROUTE) { launchSingleTop = true }
+                    },
+                    onOpenHelp = {
+                        navController.navigate(HELP_ROUTE) { launchSingleTop = true }
+                    },
+                )
+            }
             composable(BUDGET_ROUTE) { BudgetScreen(onBack = { navController.popBackStack() }) }
+            composable(BADGE_ROUTE) {
+                StatusBadgeScreen(onBack = { navController.popBackStack() })
+            }
+            composable(LANGUAGE_ROUTE) {
+                LanguageScreen(onBack = { navController.popBackStack() })
+            }
             composable(ABOUT_ROUTE) {
                 AboutScreen(
                     onBack = { navController.popBackStack() },

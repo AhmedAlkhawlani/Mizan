@@ -6,6 +6,7 @@
     <string name="nav_apps">Apps</string>
     <string name="nav_saver">Guard</string>
     <string name="nav_history">History</string>
+    <string name="nav_settings">Settings</string>
 
     <string name="shortcut_apps_short">Apps</string>
     <string name="shortcut_apps_long">Open app usage</string>
@@ -34,8 +35,6 @@
     <string name="history_peak_day">Busiest day this week: %1$s</string>
     <string name="dashboard_start">Start measuring</string>
     <string name="dashboard_stop">Stop measuring</string>
-    <string name="dashboard_budget_settings">Budget settings</string>
-    <string name="dashboard_about">About Mizan</string>
     <string name="dashboard_budget_line">%1$s of %2$s</string>
 
     <!-- The Maknoon support card: the identity comes from about_team_identity / about_team_mission.
@@ -217,6 +216,36 @@
     <string name="settings_status_icon_weight">Bold glyphs</string>
     <string name="settings_status_icon_weight_note">When off, the glyphs turn thin and quieter, but read less clearly beside the bar\'s other icons.</string>
 
+    <string name="settings_title">Settings</string>
+    <string name="settings_subtitle">Everything that configures Mizan, in one place</string>
+    <string name="settings_back">Back</string>
+    <string name="settings_section_budget">Budget</string>
+    <string name="settings_section_display">Display</string>
+    <string name="settings_section_app">App</string>
+    <string name="settings_section_soon">Coming soon</string>
+    <string name="settings_soon">Soon</string>
+    <string name="settings_row_budget_title">Budget and cycle</string>
+    <string name="settings_row_budget_subtitle">Daily and monthly caps, and the cycle start day</string>
+    <string name="settings_row_badge_title">Status bar badge</string>
+    <string name="settings_row_badge_subtitle">The rate beside the clock: shape, weight and unit</string>
+    <string name="settings_row_language_title">Language</string>
+    <string name="settings_row_language_subtitle">Arabic, English, or the system language</string>
+    <string name="settings_row_about_title">About Mizan</string>
+    <string name="settings_row_about_subtitle">Identity, privacy and the Maknoon Team</string>
+    <string name="settings_row_help_title">User guide</string>
+    <string name="settings_row_help_subtitle">What every screen and figure means</string>
+    <string name="settings_row_profiles_title">Network profiles</string>
+    <string name="settings_row_profiles_subtitle">Different rules for each kind of connection</string>
+    <string name="settings_row_quiet_title">Quiet hours</string>
+    <string name="settings_row_quiet_subtitle">Mute alerts during chosen hours</string>
+    <string name="settings_row_backup_title">Backup and restore</string>
+    <string name="settings_row_backup_subtitle">Your settings and lists in one file</string>
+    <string name="settings_badge_title">Status bar badge</string>
+    <string name="settings_badge_subtitle">How the rate looks beside the clock, previewed before you pick</string>
+    <string name="settings_badge_launcher_title">Badge missing on Samsung?</string>
+    <string name="settings_badge_launcher_body">Some One UI builds show only a notification count in the status bar, which hides the speed icon. Open Settings → Notifications → Status bar → Show notification icons and pick “All” or “Latest 3”. Mizan works either way; only the badge is hidden.</string>
+    <string name="settings_language_subtitle">Applies immediately to screens, notifications and widgets</string>
+
     <string name="history_export_title">Export data</string>
     <string name="history_export_body">A CSV of every recorded day. The system picks where it is saved, so the app needs no storage permission.</string>
     <string name="history_export_action">Save CSV file</string>
@@ -311,7 +340,6 @@
     <string name="about_team_close">Close</string>
     <string name="about_help_open">User guide</string>
     <string name="about_language_title">App language</string>
-    <string name="about_language_body">Applies immediately to screens, notifications and widgets.</string>
     <string name="about_language_system">System</string>
 
     <string name="help_title">User guide</string>

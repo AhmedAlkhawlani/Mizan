@@ -36,6 +36,8 @@ class AndroidInstalledAppsSource(
                     uid = appInfo.uid,
                     label = appInfo.loadLabel(packageManager).toString()
                         .ifBlank { packageInfo.packageName },
+                    // API 9+, no permission needed: the guard list ranks "recently added" by it.
+                    installedAt = packageInfo.firstInstallTime,
                 )
             }
             .sortedBy { it.packageName }

@@ -17,7 +17,9 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -76,6 +78,8 @@ import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
+import com.maknoon.mizan.core.domain.usage.GuardFilter
+import com.maknoon.mizan.core.domain.usage.GuardSort
 import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.ui.apps.AppIcon
@@ -211,9 +215,13 @@ fun SaverScreen(
 
     if (showingPicker) {
         SaverAppPickerDialog(
-            apps = uiState.apps,
+            apps = uiState.visibleApps,
             loading = uiState.appsLoading,
             blockedPackages = uiState.blockedPackages,
+            filter = uiState.filter,
+            sort = uiState.sort,
+            onFilterChange = viewModel::setFilter,
+            onSortChange = viewModel::setSort,
             onBlockedChange = viewModel::setAppBlocked,
             onDismiss = {
                 showingPicker = false
@@ -274,8 +282,10 @@ internal fun SaverContent(
     consentRefused: Boolean = false,
     onBlockScopeChange: (BlockScope) -> Unit = {},
 ) {
-    val blockedApps = uiState.apps.filter { it.packageName in uiState.blockedPackages }
-    val allowedApps = uiState.apps.filter { it.packageName !in uiState.blockedPackages }
+    // The rows follow the chip and the sort; the header keeps counting the whole list, so the
+    // totals do not shrink when the operator narrows the view.
+    val blockedApps = uiState.visibleApps.filter { it.packageName in uiState.blockedPackages }
+    val allowedApps = uiState.visibleApps.filter { it.packageName !in uiState.blockedPackages }
 
     Column(
         modifier = modifier
@@ -314,8 +324,8 @@ internal fun SaverContent(
             } else {
                 item {
                     AppsHeader(
-                        blockedCount = blockedApps.size,
-                        allowedCount = allowedApps.size,
+                        blockedCount = uiState.blockedCount,
+                        allowedCount = uiState.allowedCount,
                     )
                 }
                 items(blockedApps, key = { it.packageName }) { app ->
@@ -1097,6 +1107,10 @@ internal fun SaverAppPickerDialog(
     apps: List<SaverApp>,
     loading: Boolean,
     blockedPackages: Set<String>,
+    filter: GuardFilter,
+    sort: GuardSort,
+    onFilterChange: (GuardFilter) -> Unit,
+    onSortChange: (GuardSort) -> Unit,
     onBlockedChange: (String, Boolean) -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1151,6 +1165,11 @@ internal fun SaverAppPickerDialog(
                     singleLine = true,
                     label = { Text(text = stringResource(R.string.saver_picker_search)) },
                 )
+                GuardFilterChips(
+                    filter = filter,
+                    onFilterChange = onFilterChange,
+                )
+                SortLine(sort = sort, onSortChange = onSortChange)
                 when {
                     loading -> Box(
                         modifier = Modifier
@@ -1168,7 +1187,7 @@ internal fun SaverAppPickerDialog(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = stringResource(R.string.saver_picker_empty),
+                            text = stringResource(R.string.saver_list_empty_filter),
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -1192,6 +1211,68 @@ internal fun SaverAppPickerDialog(
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun GuardFilterChips(
+    filter: GuardFilter,
+    onFilterChange: (GuardFilter) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        GuardFilter.entries.forEach { entry ->
+            FilterChip(
+                selected = filter == entry,
+                onClick = { if (filter != entry) onFilterChange(entry) },
+                label = { Text(text = stringResource(entry.labelRes())) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun SortLine(
+    sort: GuardSort,
+    onSortChange: (GuardSort) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(
+                R.string.saver_sort_label,
+                stringResource(sort.labelRes()),
+            ),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.weight(1f),
+        )
+        TextButton(
+            onClick = {
+                onSortChange(
+                    if (sort == GuardSort.HEAVIEST) GuardSort.NAME else GuardSort.HEAVIEST,
+                )
+            },
+        ) {
+            // The button names the order it switches to, not the one in force.
+            Text(
+                text = stringResource(
+                    if (sort == GuardSort.HEAVIEST) {
+                        R.string.saver_sort_name
+                    } else {
+                        R.string.saver_sort_heaviest
+                    },
+                ),
+            )
         }
     }
 }
@@ -1233,6 +1314,13 @@ private fun AppPickerRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // Today's figure is why the row sits where it does, so it is shown rather than implied.
+        Text(
+            text = app.bytesToday?.let { ByteFormatter.data(it) }
+                ?: stringResource(R.string.saver_app_bytes_unknown),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         Switch(checked = checked, onCheckedChange = null)
     }
 }
@@ -1261,6 +1349,20 @@ private fun ExplanationCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@StringRes
+private fun GuardFilter.labelRes(): Int = when (this) {
+    GuardFilter.ALL -> R.string.saver_filter_all
+    GuardFilter.BLOCKED -> R.string.saver_filter_blocked
+    GuardFilter.HEAVIEST -> R.string.saver_filter_heaviest
+    GuardFilter.RECENT -> R.string.saver_filter_recent
+}
+
+@StringRes
+private fun GuardSort.labelRes(): Int = when (this) {
+    GuardSort.HEAVIEST -> R.string.saver_sort_heaviest
+    GuardSort.NAME -> R.string.saver_sort_name
 }
 
 @StringRes

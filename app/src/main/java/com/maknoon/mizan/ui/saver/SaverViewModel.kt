@@ -7,6 +7,12 @@ import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
+import com.maknoon.mizan.core.data.db.AppUsageDao
+import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
+import com.maknoon.mizan.core.domain.usage.GuardFilter
+import com.maknoon.mizan.core.domain.usage.GuardRow
+import com.maknoon.mizan.core.domain.usage.GuardSort
+import com.maknoon.mizan.core.domain.usage.guardRows
 import com.maknoon.mizan.core.platform.usage.AndroidInstalledAppsSource
 import com.maknoon.mizan.network.ResolvedNetworkHolder
 import com.maknoon.mizan.saver.OtherVpnDetector
@@ -24,22 +30,32 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import java.time.LocalDate
 import kotlinx.coroutines.withContext
 
 /** One selectable app, with the label the package manager reported for the current locale. */
 data class SaverApp(
     val packageName: String,
     val label: String,
+    /** Bytes attributed to the app today, or null when the platform has no measurement. */
+    val bytesToday: Long? = null,
+    val installedAt: Long = 0L,
 )
 
 data class SaverUiState(
     val enabled: Boolean = false,
     val blockedPackages: Set<String> = emptySet(),
+    /** Every installed app, in the order the package manager returned. */
     val apps: List<SaverApp> = emptyList(),
+    /** [apps] after the chip and the sort, which is what both surfaces render. */
+    val visibleApps: List<SaverApp> = emptyList(),
     val appsLoading: Boolean = true,
+    val blockedCount: Int = 0,
+    val allowedCount: Int = 0,
     val serviceRunning: Boolean = false,
     val active: Boolean = false,
     val activeBlockedCount: Int = 0,
@@ -49,6 +65,9 @@ data class SaverUiState(
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
     /** Which connections the whole list is blocked on; every network by default (MizanSettings). */
     val blockScope: BlockScope = BlockScope.ALL,
+    /** The chip currently selected above the list. */
+    val filter: GuardFilter = GuardFilter.ALL,
+    val sort: GuardSort = GuardSort.HEAVIEST,
     /**
      * Some other app currently owns the single VPN slot, so protection is paused rather than
      * silently evicting it. Only meaningful while [serviceRunning] is false.
@@ -72,7 +91,8 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
 
     private val app = application
     private val settings = MizanSettings(app)
-    private val installed = MutableStateFlow(InstalledApps())
+    private val usageDao: AppUsageDao = MizanDatabaseProvider.appUsageDao(app)
+    private val listState = MutableStateFlow(ListState())
 
     // Read-then-write of a String set is not atomic; every selection change shares one lock.
     private val writeMutex = Mutex()
@@ -100,16 +120,43 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     val uiState: StateFlow<SaverUiState> = combine(
         settings.dataSaverEnabled,
         settings.blockedPackages,
-        installed,
+        listState,
         SaverStateHolder.state,
         guardContext,
-    ) { enabled, blocked, appsState, runtime, guard ->
-        val installedNames = appsState.apps.mapTo(HashSet()) { it.packageName }
+    ) { enabled, blocked, list, runtime, guard ->
+        val installedNames = list.apps.mapTo(HashSet()) { it.packageName }
+        val blockedInstalled = blocked.filterTo(LinkedHashSet()) { it in installedNames }
+        val ranked = guardRows(
+            rows = list.apps.map { app ->
+                GuardRow(
+                    packageName = app.packageName,
+                    label = app.label,
+                    bytesToday = list.usage[app.packageName],
+                    installedAt = app.installedAt,
+                    blocked = app.packageName in blockedInstalled,
+                )
+            },
+            filter = list.filter,
+            sort = list.sort,
+            nowMillis = System.currentTimeMillis(),
+        )
         SaverUiState(
             enabled = enabled,
-            blockedPackages = blocked.filterTo(LinkedHashSet()) { it in installedNames },
-            apps = appsState.apps,
-            appsLoading = appsState.loading,
+            blockedPackages = blockedInstalled,
+            apps = list.apps,
+            visibleApps = ranked.map { row ->
+                SaverApp(
+                    packageName = row.packageName,
+                    label = row.label,
+                    bytesToday = row.bytesToday,
+                    installedAt = row.installedAt,
+                )
+            },
+            appsLoading = list.loading,
+            blockedCount = blockedInstalled.size,
+            allowedCount = list.apps.size - blockedInstalled.size,
+            filter = list.filter,
+            sort = list.sort,
             serviceRunning = runtime.serviceRunning,
             active = runtime.active,
             activeBlockedCount = runtime.blockedCount,
@@ -138,12 +185,44 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
                     .appsWithInternetAccess()
                     .asSequence()
                     .filter { it.packageName != self }
-                    .map { SaverApp(packageName = it.packageName, label = it.label) }
+                    .map {
+                        SaverApp(
+                            packageName = it.packageName,
+                            label = it.label,
+                            installedAt = it.installedAt,
+                        )
+                    }
                     .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
                     .toList()
             }
-            installed.value = InstalledApps(loading = false, apps = apps)
+            listState.update { it.copy(loading = false, apps = apps) }
+            loadTodayUsage()
         }
+    }
+
+    /**
+     * Today's bytes per package, for the ranking only.
+     *
+     * Read once per screen open rather than observed: the sync writes these rows on its own
+     * cadence, and a list that reorders itself under the operator's finger while they are
+     * picking apps would be worse than figures that are a few minutes old.
+     */
+    private suspend fun loadTodayUsage() {
+        val today = LocalDate.now().toEpochDay()
+        val usage = withContext(Dispatchers.IO) {
+            runCatching { usageDao.totalsByPackage(today, today) }
+                .getOrDefault(emptyList())
+                .associate { it.packageName to it.bytes }
+        }
+        if (usage.isNotEmpty()) listState.update { it.copy(usage = usage) }
+    }
+
+    fun setFilter(filter: GuardFilter) {
+        listState.update { it.copy(filter = filter) }
+    }
+
+    fun setSort(sort: GuardSort) {
+        listState.update { it.copy(sort = sort) }
     }
 
     /** Re-reads the connection when the screen resumes, in case the callback was too early. */
@@ -169,7 +248,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
                 SaverControl.stop(app)
                 return@launch
             }
-            val apps = installed.value
+            val apps = listState.value
             if (apps.loading) return@launch
             val installedNames = apps.apps.mapTo(HashSet()) { it.packageName }
             val runnable = settings.blockedPackages.first()
@@ -198,9 +277,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAppBlocked(packageName: String, blocked: Boolean) {
         viewModelScope.launch {
-            if (installed.value.loading) return@launch
+            if (listState.value.loading) return@launch
             writeMutex.withLock {
-                val installedNames = installed.value.apps.mapTo(HashSet()) { it.packageName }
+                val installedNames = listState.value.apps.mapTo(HashSet()) { it.packageName }
                 if (packageName !in installedNames) return@withLock
                 val current = settings.blockedPackages.first()
                 val next = if (blocked) current + packageName else current - packageName
@@ -222,7 +301,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         applyJob = viewModelScope.launch {
             delay(APPLY_DEBOUNCE_MILLIS)
             if (!settings.dataSaverEnabled.first()) return@launch
-            val installedNames = installed.value.apps.mapTo(HashSet()) { it.packageName }
+            val installedNames = listState.value.apps.mapTo(HashSet()) { it.packageName }
             val runnable = settings.blockedPackages.first()
                 .filterTo(LinkedHashSet()) { it in installedNames }
             if (runnable.isEmpty()) {
@@ -234,9 +313,17 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private data class InstalledApps(
+    /**
+     * Everything the list needs before the chip and the sort are applied. One flow rather than
+     * four, because `combine` stops at five and the guard state already uses the others.
+     */
+    private data class ListState(
         val loading: Boolean = true,
         val apps: List<SaverApp> = emptyList(),
+        /** Bytes per package for today; absent means the platform has no measurement. */
+        val usage: Map<String, Long> = emptyMap(),
+        val filter: GuardFilter = GuardFilter.ALL,
+        val sort: GuardSort = GuardSort.HEAVIEST,
     )
 
     private companion object {

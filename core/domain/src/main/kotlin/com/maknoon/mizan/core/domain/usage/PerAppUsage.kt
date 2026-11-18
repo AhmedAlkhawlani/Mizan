@@ -18,6 +18,8 @@ data class InstalledApp(
     val packageName: String,
     val uid: Int,
     val label: String,
+    /** Epoch millis, or 0 when the platform did not report one. Used to rank "recently added". */
+    val installedAt: Long = 0L,
 )
 
 /**

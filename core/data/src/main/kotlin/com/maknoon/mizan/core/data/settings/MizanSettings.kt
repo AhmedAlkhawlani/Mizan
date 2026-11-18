@@ -29,7 +29,8 @@ private val PROTECT_EVERY_NETWORK = booleanPreferencesKey("data_saver_protect_ev
  */
 class MizanSettings(context: Context) {
 
-    private val store: DataStore<Preferences> = context.applicationContext.settingsDataStore
+    private val appContext: Context = context.applicationContext
+    private val store: DataStore<Preferences> = appContext.settingsDataStore
 
     /** Whether the user asked monitoring to run; the boot receiver restarts it from here. */
     val monitoringEnabled: Flow<Boolean> = store.data
@@ -160,22 +161,32 @@ class MizanSettings(context: Context) {
      * Pins the old default for anyone who already uses the app, so the new default only ever
      * applies to a fresh install.
      *
-     * The badge key is absent for both groups, so presence of any other stored preference is the
-     * signal that this device has run Mizan before; onboarding in particular is written for every
-     * install that ever reached the dashboard. Idempotent: an existing badge choice is untouched.
+     * The first version of this asked whether any other preference had been written, and that was
+     * wrong: onboarding writes one within seconds of a fresh install, so the second launch of a
+     * new install looked exactly like a returning operator and pinned them to the old shape.
+     * Found on a real device by installing 1.2.0 clean.
+     *
+     * The signal is now the package itself — a fresh install's `lastUpdateTime` equals its
+     * `firstInstallTime`, an updated one's does not — and the answer is recorded once, so a later
+     * launch can never re-decide it. An explicit choice is never touched.
      */
     suspend fun pinLegacyBadgeStyleForExistingInstall() {
+        val (firstInstallTime, lastUpdateTime) = installTimestamps()
         store.edit { preferences ->
+            if (preferences[BADGE_STYLE_MIGRATED] != null) return@edit
+            preferences[BADGE_STYLE_MIGRATED] = true
             if (preferences[STATUS_BAR_BADGE_STYLE] != null) return@edit
-            val ranBefore = preferences[ONBOARDING_COMPLETED] != null ||
-                preferences[DATA_SAVER_ENABLED] != null ||
-                preferences[CYCLE_START_DAY] != null ||
-                preferences[MONITORING_ENABLED] != null
-            if (ranBefore) {
+            if (isUpdatedInstall(firstInstallTime, lastUpdateTime)) {
                 preferences[STATUS_BAR_BADGE_STYLE] = SpeedBadgeStyle.RAISED.name
             }
         }
     }
+
+    private fun installTimestamps(): Pair<Long, Long> = runCatching {
+        val info = appContext.packageManager
+            .getPackageInfo(appContext.packageName, 0)
+        info.firstInstallTime to info.lastUpdateTime
+    }.getOrDefault(0L to 0L)
 
     /**
      * Whether the badge glyphs are drawn heavy. Bold is the default because a regular weight
@@ -200,6 +211,7 @@ class MizanSettings(context: Context) {
         val STATUS_BAR_SPEED_MODE = stringPreferencesKey("status_bar_speed_mode")
         val STATUS_BAR_SHOW_BYTES = booleanPreferencesKey("status_bar_show_bytes")
         val STATUS_BAR_BADGE_STYLE = stringPreferencesKey("status_bar_badge_style")
+        val BADGE_STYLE_MIGRATED = booleanPreferencesKey("badge_style_migration_done")
         val STATUS_BAR_BOLD_GLYPHS = booleanPreferencesKey("status_bar_bold_glyphs")
         const val DEFAULT_CYCLE_START_DAY = BillingCycleCalculator.MIN_START_DAY
     }
@@ -212,6 +224,18 @@ class MizanSettings(context: Context) {
  * metered-only is the cellular transport, which is what an operator who turned the switch off
  * was protecting: their mobile allowance. Absent means every network, which was the default.
  */
+/**
+ * Whether this package was installed over a previous version rather than for the first time.
+ *
+ * A fresh install reports `lastUpdateTime == firstInstallTime`; an update moves `lastUpdateTime`
+ * forward. The window absorbs the seconds a store or a package installer can add at install time.
+ */
+internal fun isUpdatedInstall(
+    firstInstallTime: Long,
+    lastUpdateTime: Long,
+    freshWindowMillis: Long = 60_000L,
+): Boolean = lastUpdateTime - firstInstallTime > freshWindowMillis
+
 internal fun legacyBlockScope(preferences: Preferences): BlockScope =
     if (preferences[PROTECT_EVERY_NETWORK] == false) {
         BlockScope.CELLULAR

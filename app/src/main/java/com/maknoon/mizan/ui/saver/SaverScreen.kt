@@ -756,17 +756,19 @@ private fun BlockScopeSelector(
     modifier: Modifier = Modifier,
 ) {
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        // Natural widths, not three equal thirds: "every network" is a longer word than "Wi-Fi",
+        // and splitting the row evenly clipped it.
         BlockScope.entries.forEach { scope ->
             FilterChip(
                 selected = selected == scope,
                 onClick = { if (selected != scope) onSelect(scope) },
                 label = { Text(text = stringResource(scope.labelRes())) },
-                modifier = Modifier
-                    .weight(1f)
-                    .heightIn(min = 40.dp),
+                modifier = Modifier.heightIn(min = 40.dp),
             )
         }
     }
@@ -1063,6 +1065,13 @@ private fun AppRow(
                 overflow = TextOverflow.Ellipsis,
             )
         }
+        // Same figure as the picker: the row sits where it does because of it.
+        Text(
+            text = app.bytesToday?.let { ByteFormatter.data(it) }
+                ?: stringResource(R.string.saver_app_bytes_unknown),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         StatusTag(blocked = blocked)
         Switch(checked = blocked, onCheckedChange = null)
     }

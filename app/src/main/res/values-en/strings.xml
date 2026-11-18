@@ -151,6 +151,27 @@
     <string name="saver_sort_name">name</string>
     <string name="saver_list_empty_filter">No app matches this filter.</string>
     <string name="saver_app_bytes_unknown">—</string>
+    <string name="saver_selection_cancel">Cancel</string>
+    <string name="saver_selection_all">Select all</string>
+    <string name="saver_selection_clear">Clear selection</string>
+    <string name="saver_selection_block">Block selected</string>
+    <string name="saver_selection_allow">Allow selected</string>
+    <string name="saver_selection_except">Block all except</string>
+    <string name="saver_undo_action">Undo</string>
+    <string name="saver_undo_changed">List changed — blocked %1$d · allowed %2$d</string>
+
+    <plurals name="saver_selection_count">
+        <item quantity="one">%1$d selected</item>
+        <item quantity="other">%1$d selected</item>
+    </plurals>
+    <plurals name="saver_undo_blocked">
+        <item quantity="one">Blocked %1$d app</item>
+        <item quantity="other">Blocked %1$d apps</item>
+    </plurals>
+    <plurals name="saver_undo_allowed">
+        <item quantity="one">Allowed %1$d app</item>
+        <item quantity="other">Allowed %1$d apps</item>
+    </plurals>
     <string name="saver_failure_consent">VPN consent is no longer granted. Grant it from the system screen, then try again.</string>
     <string name="saver_failure_no_apps">No blocked app is available to run protection.</string>
     <string name="saver_failure_establish">The tunnel could not be created. Make sure no other VPN is active, then try again.</string>

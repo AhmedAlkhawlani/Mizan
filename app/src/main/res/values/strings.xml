@@ -153,6 +153,36 @@
     <string name="saver_sort_name">أبجدي</string>
     <string name="saver_list_empty_filter">لا تطبيق يطابق هذا الاختيار.</string>
     <string name="saver_app_bytes_unknown">—</string>
+    <string name="saver_selection_cancel">إلغاء</string>
+    <string name="saver_selection_all">تحديد الكل</string>
+    <string name="saver_selection_clear">إلغاء التحديد</string>
+    <string name="saver_selection_block">احجب المحدد</string>
+    <string name="saver_selection_allow">اسمح للمحدد</string>
+    <string name="saver_selection_except">احجب ما عدا المحدد</string>
+    <string name="saver_undo_action">تراجع</string>
+    <string name="saver_undo_changed">تغيّرت القائمة — محجوب %1$d · مرفوع %2$d</string>
+
+    <plurals name="saver_selection_count">
+        <item quantity="one">محدّد واحد</item>
+        <item quantity="two">محدّدان</item>
+        <item quantity="few">%1$d محدّدة</item>
+        <item quantity="many">%1$d محدّدة</item>
+        <item quantity="other">%1$d محدّدة</item>
+    </plurals>
+    <plurals name="saver_undo_blocked">
+        <item quantity="one">حُجب تطبيق واحد</item>
+        <item quantity="two">حُجب تطبيقان</item>
+        <item quantity="few">حُجب %1$d تطبيقات</item>
+        <item quantity="many">حُجب %1$d تطبيقاً</item>
+        <item quantity="other">حُجب %1$d تطبيق</item>
+    </plurals>
+    <plurals name="saver_undo_allowed">
+        <item quantity="one">رُفع الحجب عن تطبيق واحد</item>
+        <item quantity="two">رُفع الحجب عن تطبيقين</item>
+        <item quantity="few">رُفع الحجب عن %1$d تطبيقات</item>
+        <item quantity="many">رُفع الحجب عن %1$d تطبيقاً</item>
+        <item quantity="other">رُفع الحجب عن %1$d تطبيق</item>
+    </plurals>
     <string name="saver_failure_consent">لم تعد موافقة VPN ممنوحة. امنحها من شاشة النظام ثم أعد التفعيل.</string>
     <string name="saver_failure_no_apps">لا يوجد تطبيق محظور صالح للتشغيل.</string>
     <string name="saver_failure_establish">تعذّر إنشاء النفق. تأكد من عدم وجود VPN آخر نشط ثم أعد المحاولة.</string>

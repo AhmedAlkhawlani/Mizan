@@ -46,6 +46,13 @@ data class SaverApp(
     val installedAt: Long = 0L,
 )
 
+/** What the undo bar offers: the list as it was, and how much of it moved. */
+data class UndoState(
+    val previous: Set<String>,
+    val added: Int,
+    val removed: Int,
+)
+
 data class SaverUiState(
     val enabled: Boolean = false,
     val blockedPackages: Set<String> = emptySet(),
@@ -68,6 +75,8 @@ data class SaverUiState(
     /** The chip currently selected above the list. */
     val filter: GuardFilter = GuardFilter.ALL,
     val sort: GuardSort = GuardSort.HEAVIEST,
+    /** Non-null for ten seconds after a bulk change. */
+    val undo: UndoState? = null,
     /**
      * Some other app currently owns the single VPN slot, so protection is paused rather than
      * silently evicting it. Only meaningful while [serviceRunning] is false.
@@ -97,6 +106,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     // Read-then-write of a String set is not atomic; every selection change shares one lock.
     private val writeMutex = Mutex()
     private var applyJob: Job? = null
+    private var undoJob: Job? = null
 
     /** Refreshed on resume; not a flow, because the platform offers no VPN-change callback here. */
     private val otherVpnActive = MutableStateFlow(false)
@@ -157,6 +167,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             allowedCount = list.apps.size - blockedInstalled.size,
             filter = list.filter,
             sort = list.sort,
+            undo = list.undo,
             serviceRunning = runtime.serviceRunning,
             active = runtime.active,
             activeBlockedCount = runtime.blockedCount,
@@ -293,6 +304,81 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
+     * Adds [packages] to the list.
+     *
+     * A bulk change is one write and one undo point, not one per app: the tunnel is rebuilt once
+     * and "undo" restores the list as it was before the operator touched it.
+     */
+    fun blockSelected(packages: Set<String>) {
+        rewriteList { current, installed -> (current + packages).filterTo(LinkedHashSet()) { it in installed } }
+    }
+
+    fun allowSelected(packages: Set<String>) {
+        rewriteList { current, installed ->
+            (current - packages).filterTo(LinkedHashSet()) { it in installed }
+        }
+    }
+
+    /**
+     * The list becomes every installed app except [kept] — the safe bulk action, because it
+     * cannot be reached by a stray tap on "select all" followed by "block".
+     */
+    fun blockAllExcept(kept: Set<String>) {
+        rewriteList { _, installed ->
+            installed.filterTo(LinkedHashSet()) { it !in kept }
+        }
+    }
+
+    /** Restores the list exactly as it was before the last bulk change. */
+    fun undoBulkChange() {
+        val undo = listState.value.undo ?: return
+        viewModelScope.launch {
+            writeMutex.withLock {
+                settings.setBlockedPackages(undo.previous)
+                listState.update { it.copy(undo = null) }
+            }
+            scheduleRuntimeApply()
+        }
+    }
+
+    private fun rewriteList(transform: (Set<String>, Set<String>) -> Set<String>) {
+        viewModelScope.launch {
+            if (listState.value.loading) return@launch
+            writeMutex.withLock {
+                val installed = listState.value.apps.mapTo(HashSet()) { it.packageName }
+                val current = settings.blockedPackages.first()
+                    .filterTo(LinkedHashSet()) { it in installed }
+                val next = transform(current, installed)
+                if (next == current) return@withLock
+                settings.setBlockedPackages(next)
+                listState.update {
+                    it.copy(
+                        undo = UndoState(
+                            previous = current,
+                            added = (next - current).size,
+                            removed = (current - next).size,
+                        ),
+                    )
+                }
+            }
+            scheduleUndoExpiry()
+            scheduleRuntimeApply()
+        }
+    }
+
+    /**
+     * The undo bar is a ten-second window, not a permanent offer: keeping a stale snapshot around
+     * would let a later undo resurrect a list the operator has since edited by hand.
+     */
+    private fun scheduleUndoExpiry() {
+        undoJob?.cancel()
+        undoJob = viewModelScope.launch {
+            delay(UNDO_WINDOW_MILLIS)
+            listState.update { it.copy(undo = null) }
+        }
+    }
+
+    /**
      * A running tunnel cannot change its allowlist, so every selection change rebuilds it.
      * Debouncing turns a burst of picker taps into one brief re-establishment.
      */
@@ -324,10 +410,12 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         val usage: Map<String, Long> = emptyMap(),
         val filter: GuardFilter = GuardFilter.ALL,
         val sort: GuardSort = GuardSort.HEAVIEST,
+        val undo: UndoState? = null,
     )
 
     private companion object {
         const val STOP_TIMEOUT_MILLIS = 5_000L
         const val APPLY_DEBOUNCE_MILLIS = 400L
+        const val UNDO_WINDOW_MILLIS = 10_000L
     }
 }

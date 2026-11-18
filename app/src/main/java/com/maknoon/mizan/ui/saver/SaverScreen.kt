@@ -18,6 +18,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilledTonalButton
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.safeDrawing
@@ -210,19 +216,20 @@ fun SaverScreen(
         onChooseApps = { showingPicker = true },
         onAppBlockedChange = viewModel::setAppBlocked,
         onBlockScopeChange = viewModel::setBlockScope,
+        onUndoBulkChange = viewModel::undoBulkChange,
         modifier = modifier,
     )
 
     if (showingPicker) {
         SaverAppPickerDialog(
-            apps = uiState.visibleApps,
-            loading = uiState.appsLoading,
-            blockedPackages = uiState.blockedPackages,
-            filter = uiState.filter,
-            sort = uiState.sort,
+            uiState = uiState,
             onFilterChange = viewModel::setFilter,
             onSortChange = viewModel::setSort,
             onBlockedChange = viewModel::setAppBlocked,
+            onBlockSelected = viewModel::blockSelected,
+            onAllowSelected = viewModel::allowSelected,
+            onBlockAllExcept = viewModel::blockAllExcept,
+            onUndo = viewModel::undoBulkChange,
             onDismiss = {
                 showingPicker = false
                 // Closing the picker empty-handed cancels the pending "turn on" request, so a
@@ -281,6 +288,7 @@ internal fun SaverContent(
     modifier: Modifier = Modifier,
     consentRefused: Boolean = false,
     onBlockScopeChange: (BlockScope) -> Unit = {},
+    onUndoBulkChange: () -> Unit = {},
 ) {
     // The rows follow the chip and the sort; the header keeps counting the whole list, so the
     // totals do not shrink when the operator narrows the view.
@@ -349,6 +357,11 @@ internal fun SaverContent(
                     appsLoading = uiState.appsLoading,
                     onChooseApps = onChooseApps,
                 )
+            }
+            // The bar outlives the picker: a bulk change is made in the dialog, and the dialog is
+            // usually closed straight after, so the offer has to survive the dismissal.
+            uiState.undo?.let { undo ->
+                item(key = "undo") { UndoBar(undo = undo, onUndo = onUndoBulkChange) }
             }
             item {
                 ExplanationCard(
@@ -1104,17 +1117,23 @@ private fun AppsFooter(
 
 @Composable
 internal fun SaverAppPickerDialog(
-    apps: List<SaverApp>,
-    loading: Boolean,
-    blockedPackages: Set<String>,
-    filter: GuardFilter,
-    sort: GuardSort,
+    uiState: SaverUiState,
     onFilterChange: (GuardFilter) -> Unit,
     onSortChange: (GuardSort) -> Unit,
     onBlockedChange: (String, Boolean) -> Unit,
+    onBlockSelected: (Set<String>) -> Unit,
+    onAllowSelected: (Set<String>) -> Unit,
+    onBlockAllExcept: (Set<String>) -> Unit,
+    onUndo: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     var query by rememberSaveable { mutableStateOf("") }
+    var selection by rememberSaveable(stateSaver = listSaver(
+        save = { it.toList() },
+        restore = { it.toSet() },
+    )) { mutableStateOf(emptySet<String>()) }
+
+    val apps = uiState.visibleApps
     val filtered = remember(apps, query) {
         val needle = query.trim()
         if (needle.isEmpty()) {
@@ -1126,6 +1145,10 @@ internal fun SaverAppPickerDialog(
             }
         }
     }
+    // A selected app can leave the view when the chip changes; the selection follows the view.
+    val visibleNames = remember(filtered) { filtered.mapTo(HashSet()) { it.packageName } }
+    val selectionMode = selection.isNotEmpty()
+    val allSelected = filtered.isNotEmpty() && filtered.all { it.packageName in selection }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1145,19 +1168,61 @@ internal fun SaverAppPickerDialog(
                     .padding(horizontal = 24.dp, vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        text = stringResource(R.string.saver_picker_title),
-                        style = MaterialTheme.typography.titleLarge,
-                        modifier = Modifier.weight(1f),
-                    )
-                    TextButton(onClick = onDismiss) {
-                        Text(text = stringResource(R.string.saver_picker_done))
+                if (selectionMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        TextButton(onClick = { selection = emptySet() }) {
+                            Text(text = stringResource(R.string.saver_selection_cancel))
+                        }
+                        Text(
+                            text = pluralStringResource(
+                                R.plurals.saver_selection_count,
+                                selection.size,
+                                selection.size,
+                            ),
+                            style = MaterialTheme.typography.titleMedium,
+                            modifier = Modifier.weight(1f),
+                            textAlign = TextAlign.Center,
+                        )
+                        TextButton(
+                            onClick = {
+                                // Tapping it again clears, so one button covers both directions.
+                                selection = if (allSelected) {
+                                    emptySet()
+                                } else {
+                                    visibleNames
+                                }
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (allSelected) {
+                                        R.string.saver_selection_clear
+                                    } else {
+                                        R.string.saver_selection_all
+                                    },
+                                ),
+                            )
+                        }
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.saver_picker_title),
+                            style = MaterialTheme.typography.titleLarge,
+                            modifier = Modifier.weight(1f),
+                        )
+                        TextButton(onClick = onDismiss) {
+                            Text(text = stringResource(R.string.saver_picker_done))
+                        }
                     }
                 }
+
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
@@ -1165,13 +1230,10 @@ internal fun SaverAppPickerDialog(
                     singleLine = true,
                     label = { Text(text = stringResource(R.string.saver_picker_search)) },
                 )
-                GuardFilterChips(
-                    filter = filter,
-                    onFilterChange = onFilterChange,
-                )
-                SortLine(sort = sort, onSortChange = onSortChange)
+                GuardFilterChips(filter = uiState.filter, onFilterChange = onFilterChange)
+                SortLine(sort = uiState.sort, onSortChange = onSortChange)
                 when {
-                    loading -> Box(
+                    uiState.appsLoading -> Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .weight(1f),
@@ -1202,13 +1264,36 @@ internal fun SaverAppPickerDialog(
                         items(filtered, key = { it.packageName }) { app ->
                             AppPickerRow(
                                 app = app,
-                                checked = app.packageName in blockedPackages,
+                                checked = app.packageName in uiState.blockedPackages,
+                                selectionMode = selectionMode,
+                                selected = app.packageName in selection,
                                 onCheckedChange = { checked ->
                                     onBlockedChange(app.packageName, checked)
+                                },
+                                onToggleSelection = {
+                                    selection = if (app.packageName in selection) {
+                                        selection - app.packageName
+                                    } else {
+                                        selection + app.packageName
+                                    }
+                                },
+                                onStartSelection = {
+                                    selection = setOf(app.packageName)
                                 },
                             )
                         }
                     }
+                }
+
+                if (selectionMode) {
+                    SelectionActions(
+                        onBlockSelected = { onBlockSelected(selection); selection = emptySet() },
+                        onAllowSelected = { onAllowSelected(selection); selection = emptySet() },
+                        onBlockAllExcept = { onBlockAllExcept(selection); selection = emptySet() },
+                    )
+                }
+                uiState.undo?.let { undo ->
+                    UndoBar(undo = undo, onUndo = onUndo)
                 }
             }
         }
@@ -1277,26 +1362,147 @@ private fun SortLine(
     }
 }
 
+/**
+ * Three actions, none of them "select all and block": the safe bulk direction is "block
+ * everything except these", which cannot be reached by two stray taps (docs/16 §4).
+ */
+@Composable
+private fun SelectionActions(
+    onBlockSelected: () -> Unit,
+    onAllowSelected: () -> Unit,
+    onBlockAllExcept: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        FilledTonalButton(
+            onClick = onBlockSelected,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.saver_selection_block),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+        OutlinedButton(
+            onClick = onAllowSelected,
+            modifier = Modifier
+                .weight(1f)
+                .heightIn(min = 48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.saver_selection_allow),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+        OutlinedButton(
+            onClick = onBlockAllExcept,
+            modifier = Modifier
+                .weight(1.2f)
+                .heightIn(min = 48.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.saver_selection_except),
+                style = MaterialTheme.typography.labelMedium,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+@Composable
+private fun UndoBar(
+    undo: UndoState,
+    onUndo: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val message = when {
+        undo.removed == 0 -> pluralStringResource(
+            R.plurals.saver_undo_blocked,
+            undo.added,
+            undo.added,
+        )
+        undo.added == 0 -> pluralStringResource(
+            R.plurals.saver_undo_allowed,
+            undo.removed,
+            undo.removed,
+        )
+        else -> stringResource(R.string.saver_undo_changed, undo.added, undo.removed)
+    }
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = MaterialTheme.colorScheme.surfaceVariant,
+        shape = RoundedCornerShape(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = message,
+                style = MaterialTheme.typography.bodySmall,
+                modifier = Modifier.weight(1f),
+            )
+            TextButton(onClick = onUndo) {
+                Text(text = stringResource(R.string.saver_undo_action))
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppPickerRow(
     app: SaverApp,
     checked: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
     onCheckedChange: (Boolean) -> Unit,
+    onToggleSelection: () -> Unit,
+    onStartSelection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
+    val rowModifier = if (selectionMode) {
+        modifier
             .fillMaxWidth()
-            .toggleable(
-                value = checked,
-                role = Role.Switch,
-                onValueChange = onCheckedChange,
+            .clip(RoundedCornerShape(10.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                } else {
+                    Color.Transparent
+                },
             )
+            .toggleable(
+                value = selected,
+                role = Role.Checkbox,
+                onValueChange = { onToggleSelection() },
+            )
+    } else {
+        modifier
+            .fillMaxWidth()
+            .combinedClickable(
+                onClick = { onCheckedChange(!checked) },
+                onLongClick = onStartSelection,
+            )
+    }
+
+    Row(
+        modifier = rowModifier
             .heightIn(min = 56.dp)
             .padding(horizontal = 4.dp, vertical = 8.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selectionMode) {
+            Checkbox(checked = selected, onCheckedChange = null)
+        }
         AppIcon(packageName = app.packageName)
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1321,7 +1527,9 @@ private fun AppPickerRow(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        Switch(checked = checked, onCheckedChange = null)
+        if (!selectionMode) {
+            Switch(checked = checked, onCheckedChange = null)
+        }
     }
 }
 

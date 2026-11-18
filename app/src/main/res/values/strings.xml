@@ -109,8 +109,6 @@
     <string name="saver_network_metered">شبكة محدودة</string>
     <string name="saver_network_unmetered">شبكة غير محدودة</string>
     <string name="saver_network_roaming">تجوال</string>
-    <string name="saver_network_any_title">الحماية على كل الشبكات</string>
-    <string name="saver_network_any_body">احجب التطبيقات المختارة حتى على شبكة غير محدودة مثل Wi‑Fi المنزل. أطفئها لتقتصر الحماية على الشبكات المحدودة فقط.</string>
     <string name="saver_profile_label">ملف التعريف: %1$s</string>
     <string name="saver_transport_wifi">Wi‑Fi</string>
     <string name="saver_transport_cellular">خلوي</string>
@@ -118,8 +116,12 @@
     <string name="saver_transport_vpn">VPN</string>
     <string name="saver_transport_other">شبكة أخرى</string>
     <string name="saver_behavior_off">الحماية متوقفة — لا يُحجب شيء الآن.</string>
-    <string name="saver_behavior_metered">التطبيقات المحظورة لا تستطيع الوصول إلى الشبكة الآن.</string>
-    <string name="saver_behavior_unmetered">الشبكة غير محدودة — التطبيقات المحظورة مسموحة الآن.</string>
+    <string name="saver_scope_title">تُحجب هذه القائمة على</string>
+    <string name="saver_scope_all">كل الشبكات</string>
+    <string name="saver_scope_cellular">الخلوي</string>
+    <string name="saver_scope_wifi">الواي فاي</string>
+    <string name="saver_behavior_in_scope">التطبيقات المحظورة لا تستطيع الوصول إلى الشبكة الآن.</string>
+    <string name="saver_behavior_out_of_scope">الشبكة الحالية خارج نطاق الحجب — التطبيقات المحظورة مسموحة الآن.</string>
     <string name="saver_behavior_disconnected">لا اتصال — لا شيء يُحجب.</string>
     <string name="saver_traffic_title">المحاولات المحجوبة</string>
     <string name="saver_traffic_empty">لم تُحجب أي حزمة بعد. ستظهر هنا محاولات التطبيقات المحظورة.</string>

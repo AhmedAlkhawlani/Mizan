@@ -9,11 +9,11 @@ import org.junit.Test
 class SaverMeteringTest {
 
     @Test
-    fun `blocks on a connected metered network`() {
+    fun `blocks on a connected metered network when the scope is every network`() {
         assertTrue(
             shouldBlockTraffic(
-                resolved(connected = true, metered = true),
-                protectEveryNetwork = true,
+                resolved(connected = true, metered = true, transport = NetworkTransport.CELLULAR),
+                scope = BlockScope.ALL,
             ),
         )
     }
@@ -23,48 +23,96 @@ class SaverMeteringTest {
      * the tunnel stood down on unmetered connections, and the firewall looked broken.
      */
     @Test
-    fun `blocks on an unmetered network when the operator asked for every network`() {
+    fun `blocks on an unmetered network when the scope is every network`() {
         assertTrue(
             shouldBlockTraffic(
-                resolved(connected = true, metered = false),
-                protectEveryNetwork = true,
+                resolved(connected = true, metered = false, transport = NetworkTransport.WIFI),
+                scope = BlockScope.ALL,
             ),
         )
     }
 
     @Test
-    fun `allows on an unmetered network when the operator chose metered only`() {
-        assertFalse(
-            shouldBlockTraffic(
-                resolved(connected = true, metered = false),
-                protectEveryNetwork = false,
-            ),
-        )
-    }
-
-    @Test
-    fun `still blocks a metered network when the setting is off`() {
+    fun `the cellular scope blocks a cellular connection`() {
         assertTrue(
             shouldBlockTraffic(
-                resolved(connected = true, metered = true),
-                protectEveryNetwork = false,
+                resolved(connected = true, metered = true, transport = NetworkTransport.CELLULAR),
+                scope = BlockScope.CELLULAR,
             ),
         )
     }
 
     @Test
-    fun `allows when disconnected even if flagged metered`() {
+    fun `the cellular scope allows wi-fi`() {
         assertFalse(
             shouldBlockTraffic(
-                resolved(connected = false, metered = true),
-                protectEveryNetwork = true,
+                resolved(connected = true, metered = false, transport = NetworkTransport.WIFI),
+                scope = BlockScope.CELLULAR,
             ),
         )
     }
 
-    private fun resolved(connected: Boolean, metered: Boolean) = ResolvedNetwork(
+    /**
+     * Tethering a phone to Wi-Fi reports a metered Wi-Fi connection. "Block on mobile data" must
+     * follow the transport, not that flag, or it would start blocking the wrong network.
+     */
+    @Test
+    fun `the cellular scope allows a metered wi-fi connection`() {
+        assertFalse(
+            shouldBlockTraffic(
+                resolved(connected = true, metered = true, transport = NetworkTransport.WIFI),
+                scope = BlockScope.CELLULAR,
+            ),
+        )
+    }
+
+    @Test
+    fun `the wi-fi scope blocks wi-fi even when it is unmetered`() {
+        assertTrue(
+            shouldBlockTraffic(
+                resolved(connected = true, metered = false, transport = NetworkTransport.WIFI),
+                scope = BlockScope.WIFI,
+            ),
+        )
+    }
+
+    @Test
+    fun `the wi-fi scope allows cellular`() {
+        assertFalse(
+            shouldBlockTraffic(
+                resolved(connected = true, metered = true, transport = NetworkTransport.CELLULAR),
+                scope = BlockScope.WIFI,
+            ),
+        )
+    }
+
+    @Test
+    fun `a scope without a transport of its own allows ethernet`() {
+        assertFalse(
+            shouldBlockTraffic(
+                resolved(connected = true, metered = false, transport = NetworkTransport.ETHERNET),
+                scope = BlockScope.CELLULAR,
+            ),
+        )
+    }
+
+    @Test
+    fun `allows when disconnected even if the scope covers the transport`() {
+        assertFalse(
+            shouldBlockTraffic(
+                resolved(connected = false, metered = true, transport = NetworkTransport.CELLULAR),
+                scope = BlockScope.ALL,
+            ),
+        )
+    }
+
+    private fun resolved(
+        connected: Boolean,
+        metered: Boolean,
+        transport: NetworkTransport,
+    ) = ResolvedNetwork(
         connected = connected,
-        transport = NetworkTransport.WIFI,
+        transport = transport,
         metered = metered,
         roaming = false,
         profile = null,

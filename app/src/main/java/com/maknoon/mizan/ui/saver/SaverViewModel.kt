@@ -5,6 +5,7 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
+import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.platform.usage.AndroidInstalledAppsSource
 import com.maknoon.mizan.network.ResolvedNetworkHolder
@@ -46,8 +47,8 @@ data class SaverUiState(
     val unmetered: Boolean = false,
     val network: ResolvedNetwork? = null,
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
-    /** Whether the firewall applies on every connection; on by default (see MizanSettings). */
-    val protectEveryNetwork: Boolean = true,
+    /** Which connections the whole list is blocked on; every network by default (MizanSettings). */
+    val blockScope: BlockScope = BlockScope.ALL,
     /**
      * Some other app currently owns the single VPN slot, so protection is paused rather than
      * silently evicting it. Only meaningful while [serviceRunning] is false.
@@ -83,17 +84,17 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     private data class GuardContext(
         val network: ResolvedNetwork?,
         val traffic: BlockedTrafficSnapshot,
-        val protectEvery: Boolean,
+        val scope: BlockScope,
         val otherVpn: Boolean,
     )
 
     private val guardContext = combine(
         ResolvedNetworkHolder.state,
         SaverTrafficHolder.snapshot,
-        settings.protectEveryNetwork,
+        settings.blockScope,
         otherVpnActive,
-    ) { resolved, traffic, protectEvery, otherVpn ->
-        GuardContext(resolved, traffic, protectEvery, otherVpn)
+    ) { resolved, traffic, scope, otherVpn ->
+        GuardContext(resolved, traffic, scope, otherVpn)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -116,7 +117,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             unmetered = runtime.unmetered,
             network = guard.network,
             blockedTraffic = guard.traffic,
-            protectEveryNetwork = guard.protectEvery,
+            blockScope = guard.scope,
             anotherVpnActive = guard.otherVpn,
         )
     }.stateIn(
@@ -185,12 +186,12 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /**
-     * Switches between "block on every network" and "block on metered networks only". A running
-     * tunnel has to be rebuilt because the decision changed, not the selection.
+     * Changes which connections the list applies to. A running tunnel has to be rebuilt because
+     * the decision changed, not the selection.
      */
-    fun setProtectEveryNetwork(enabled: Boolean) {
+    fun setBlockScope(scope: BlockScope) {
         viewModelScope.launch {
-            settings.setProtectEveryNetwork(enabled)
+            settings.setBlockScope(scope)
             scheduleRuntimeApply()
         }
     }

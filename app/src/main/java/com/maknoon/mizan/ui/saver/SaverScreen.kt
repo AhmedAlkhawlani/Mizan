@@ -35,6 +35,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -73,6 +74,7 @@ import com.maknoon.mizan.core.domain.format.ByteFormatter
 import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
+import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverFailure
@@ -203,7 +205,7 @@ fun SaverScreen(
         },
         onChooseApps = { showingPicker = true },
         onAppBlockedChange = viewModel::setAppBlocked,
-        onProtectEveryNetworkChange = viewModel::setProtectEveryNetwork,
+        onBlockScopeChange = viewModel::setBlockScope,
         modifier = modifier,
     )
 
@@ -270,7 +272,7 @@ internal fun SaverContent(
     onAppBlockedChange: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     consentRefused: Boolean = false,
-    onProtectEveryNetworkChange: (Boolean) -> Unit = {},
+    onBlockScopeChange: (BlockScope) -> Unit = {},
 ) {
     val blockedApps = uiState.apps.filter { it.packageName in uiState.blockedPackages }
     val allowedApps = uiState.apps.filter { it.packageName !in uiState.blockedPackages }
@@ -298,7 +300,7 @@ internal fun SaverContent(
                     onRequestConsent = onRequestConsent,
                 )
             }
-            item { NetworkCard(uiState = uiState, onProtectEveryNetworkChange = onProtectEveryNetworkChange) }
+            item { NetworkCard(uiState = uiState, onBlockScopeChange = onBlockScopeChange) }
             item { TrafficCard(uiState = uiState) }
 
             if (uiState.appsLoading) {
@@ -624,7 +626,7 @@ private fun StatusLine(text: String, color: Color, modifier: Modifier = Modifier
 @Composable
 private fun NetworkCard(
     uiState: SaverUiState,
-    onProtectEveryNetworkChange: (Boolean) -> Unit,
+    onBlockScopeChange: (BlockScope) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val network = uiState.network
@@ -679,13 +681,13 @@ private fun NetworkCard(
                         MaterialTheme.colorScheme.primary
                     },
                 )
-                // The tunnel is up on any connection when the operator asked for it, so the
-                // platform's metered flag only decides the outcome when that setting is off.
-                val blockingHere = uiState.protectEveryNetwork || network.metered
+                // The tunnel is up on any connection inside the list's scope, so the current
+                // transport decides the outcome, not the platform's metered flag.
+                val blockingHere = network.connected && uiState.blockScope.covers(network.transport)
                 val behavior = when {
                     !uiState.enabled -> R.string.saver_behavior_off
-                    !blockingHere -> R.string.saver_behavior_unmetered
-                    else -> R.string.saver_behavior_metered
+                    !blockingHere -> R.string.saver_behavior_out_of_scope
+                    else -> R.string.saver_behavior_in_scope
                 }
                 BehaviorLine(
                     text = stringResource(behavior),
@@ -713,28 +715,35 @@ private fun NetworkCard(
                 }
             }
         }
-        // The operator's decision, not the platform's. A blocklist that silently stands down on
-        // home Wi-Fi reads as a broken firewall, so this is on by default and only the operator
-        // can relax it.
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    text = stringResource(R.string.saver_network_any_title),
-                    style = MaterialTheme.typography.bodyMedium,
-                )
-                Text(
-                    text = stringResource(R.string.saver_network_any_body),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Switch(
-                checked = uiState.protectEveryNetwork,
-                onCheckedChange = onProtectEveryNetworkChange,
+        // One scope for the whole list (docs/16 §5). The operator builds a list of apps and says
+        // where that list is blocked; a switch per app was considered and dropped, because 270
+        // apps times two decisions answers the same single question.
+        Text(
+            text = stringResource(R.string.saver_scope_title),
+            style = MaterialTheme.typography.bodyMedium,
+        )
+        BlockScopeSelector(selected = uiState.blockScope, onSelect = onBlockScopeChange)
+    }
+}
+
+@Composable
+private fun BlockScopeSelector(
+    selected: BlockScope,
+    onSelect: (BlockScope) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        BlockScope.entries.forEach { scope ->
+            FilterChip(
+                selected = selected == scope,
+                onClick = { if (selected != scope) onSelect(scope) },
+                label = { Text(text = stringResource(scope.labelRes())) },
+                modifier = Modifier
+                    .weight(1f)
+                    .heightIn(min = 40.dp),
             )
         }
     }
@@ -1252,6 +1261,13 @@ private fun ExplanationCard(
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
     }
+}
+
+@StringRes
+private fun BlockScope.labelRes(): Int = when (this) {
+    BlockScope.ALL -> R.string.saver_scope_all
+    BlockScope.CELLULAR -> R.string.saver_scope_cellular
+    BlockScope.WIFI -> R.string.saver_scope_wifi
 }
 
 @StringRes

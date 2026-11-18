@@ -10,6 +10,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.maknoon.mizan.core.domain.cycle.BillingCycleCalculator
+import com.maknoon.mizan.core.domain.saver.BlockScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -18,6 +19,9 @@ import kotlinx.coroutines.flow.map
 private val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(
     name = "mizan_settings",
 )
+
+/** Superseded by `data_saver_block_scope`; still read so an existing choice survives the update. */
+private val PROTECT_EVERY_NETWORK = booleanPreferencesKey("data_saver_protect_every_network")
 
 /**
  * Local, unencrypted-by-design settings (docs/03). Nothing here ever leaves the device, so the
@@ -72,19 +76,25 @@ class MizanSettings(context: Context) {
     }
 
     /**
-     * Whether the firewall applies on every connection, not only on metered ones.
+     * Which connections the blocklist applies to.
      *
-     * On by default, because a blocklist is the operator's instruction: the tunnel used to stand
-     * down on any unmetered network, so a blocked app opened normally on home Wi-Fi and the
-     * screen looked broken. Turning it off restores the older data-saving rule, where the
-     * blocked apps are allowed through while the connection is unmetered.
+     * The scope belongs to the list rather than to each app (docs/16 §5), and it defaults to
+     * [BlockScope.ALL]: a blocklist is the operator's instruction. The tunnel used to stand down
+     * on any unmetered network, so a blocked app opened normally on home Wi-Fi and the screen
+     * looked broken.
+     *
+     * An unknown stored value falls back to [BlockScope.ALL] rather than crashing.
      */
-    val protectEveryNetwork: Flow<Boolean> = store.data
-        .map { preferences -> preferences[PROTECT_EVERY_NETWORK] ?: true }
+    val blockScope: Flow<BlockScope> = store.data
+        .map { preferences ->
+            preferences[BLOCK_SCOPE]
+                ?.let { stored -> BlockScope.entries.firstOrNull { it.name == stored } }
+                ?: legacyBlockScope(preferences)
+        }
         .distinctUntilChanged()
 
-    suspend fun setProtectEveryNetwork(enabled: Boolean) {
-        store.edit { preferences -> preferences[PROTECT_EVERY_NETWORK] = enabled }
+    suspend fun setBlockScope(scope: BlockScope) {
+        store.edit { preferences -> preferences[BLOCK_SCOPE] = scope.name }
     }
 
     /**
@@ -185,7 +195,7 @@ class MizanSettings(context: Context) {
         val CYCLE_START_DAY = intPreferencesKey("cycle_start_day")
         val DATA_SAVER_ENABLED = booleanPreferencesKey("data_saver_enabled")
         val BLOCKED_PACKAGES = stringSetPreferencesKey("data_saver_blocked_packages")
-        val PROTECT_EVERY_NETWORK = booleanPreferencesKey("data_saver_protect_every_network")
+        val BLOCK_SCOPE = stringPreferencesKey("data_saver_block_scope")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val STATUS_BAR_SPEED_MODE = stringPreferencesKey("status_bar_speed_mode")
         val STATUS_BAR_SHOW_BYTES = booleanPreferencesKey("status_bar_show_bytes")
@@ -194,3 +204,17 @@ class MizanSettings(context: Context) {
         const val DEFAULT_CYCLE_START_DAY = BillingCycleCalculator.MIN_START_DAY
     }
 }
+
+/**
+ * The boolean this setting used to be, read for installs that never wrote a scope.
+ *
+ * `true` meant "every network" and `false` meant "metered only". The closest scope to
+ * metered-only is the cellular transport, which is what an operator who turned the switch off
+ * was protecting: their mobile allowance. Absent means every network, which was the default.
+ */
+internal fun legacyBlockScope(preferences: Preferences): BlockScope =
+    if (preferences[PROTECT_EVERY_NETWORK] == false) {
+        BlockScope.CELLULAR
+    } else {
+        BlockScope.ALL
+    }

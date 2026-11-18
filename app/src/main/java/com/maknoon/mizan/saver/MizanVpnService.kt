@@ -219,7 +219,7 @@ class MizanVpnService : VpnService() {
 
     private suspend fun establishTunnel(currentGeneration: Int) {
         val blockedPackages = settings.blockedPackages.first()
-        val protectEveryNetwork = settings.protectEveryNetwork.first()
+        val scope = settings.blockScope.first()
         if (currentGeneration != generation) return
         if (blockedPackages.isEmpty()) {
             fail(currentGeneration, SaverFailure.NO_APPS)
@@ -232,9 +232,9 @@ class MizanVpnService : VpnService() {
 
         val resolved = resolveNetwork()
         if (currentGeneration != generation) return
-        blocking = shouldBlockTraffic(resolved, protectEveryNetwork)
+        blocking = shouldBlockTraffic(resolved, scope)
         if (!blocking) {
-            // The operator chose "metered connections only" (6.4): blocked apps are allowed
+            // The current connection is outside the list's scope (6.4): blocked apps are allowed
             // through, so no tunnel is built. The switch stays on and the service keeps
             // listening for a network change.
             settings.setDataSaverEnabled(true)
@@ -311,8 +311,8 @@ class MizanVpnService : VpnService() {
 
     private fun onNetworkChanged() {
         scope.launch {
-            val protectEveryNetwork = settings.protectEveryNetwork.first()
-            if (shouldBlockTraffic(resolveNetwork(), protectEveryNetwork) != blocking) {
+            val blockScope = settings.blockScope.first()
+            if (shouldBlockTraffic(resolveNetwork(), blockScope) != blocking) {
                 reload()
             }
         }

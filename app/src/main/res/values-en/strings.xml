@@ -107,8 +107,6 @@
     <string name="saver_network_metered">Metered network</string>
     <string name="saver_network_unmetered">Unmetered network</string>
     <string name="saver_network_roaming">Roaming</string>
-    <string name="saver_network_any_title">Protect on every network</string>
-    <string name="saver_network_any_body">Block the chosen apps even on an unmetered network such as home Wi-Fi. Turn it off to block on metered networks only.</string>
     <string name="saver_profile_label">Profile: %1$s</string>
     <string name="saver_transport_wifi">Wi‑Fi</string>
     <string name="saver_transport_cellular">Mobile</string>
@@ -116,8 +114,12 @@
     <string name="saver_transport_vpn">VPN</string>
     <string name="saver_transport_other">Other network</string>
     <string name="saver_behavior_off">Protection is off — nothing is blocked right now.</string>
-    <string name="saver_behavior_metered">Blocked apps cannot reach the network right now.</string>
-    <string name="saver_behavior_unmetered">Unmetered network — blocked apps are allowed for now.</string>
+    <string name="saver_scope_title">This list is blocked on</string>
+    <string name="saver_scope_all">Every network</string>
+    <string name="saver_scope_cellular">Mobile data</string>
+    <string name="saver_scope_wifi">Wi-Fi</string>
+    <string name="saver_behavior_in_scope">Blocked apps cannot reach the network right now.</string>
+    <string name="saver_behavior_out_of_scope">This network is outside the block scope — blocked apps are allowed for now.</string>
     <string name="saver_behavior_disconnected">No connection — nothing is blocked.</string>
     <string name="saver_traffic_title">Blocked attempts</string>
     <string name="saver_traffic_empty">No packets blocked yet. Blocked app attempts will appear here.</string>

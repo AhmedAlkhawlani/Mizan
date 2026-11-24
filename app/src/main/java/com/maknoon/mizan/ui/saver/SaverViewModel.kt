@@ -8,6 +8,7 @@ import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.FirewallMode
 import com.maknoon.mizan.core.domain.saver.FirewallPolicy
+import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.data.db.AppUsageDao
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
@@ -291,11 +292,16 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             val apps = listState.value
             if (apps.loading) return@launch
             val installedNames = apps.apps.mapTo(HashSet()) { it.packageName }
-            val runnable = settings.blockedPackages.first()
-                .filterTo(LinkedHashSet()) { it in installedNames }
-            if (runnable.isEmpty()) return@launch
+            val mode = settings.activeFirewallMode.first()
+            // In an allow mode an empty list is the strongest setting, not the weakest: it blocks
+            // every managed app. Asking whether the *stored* list is empty would refuse to switch
+            // on exactly when the operator asked for the most.
+            val effective = managedBlockedPackages(mode, installedNames, app.packageName)
+            if (effective.isEmpty()) return@launch
             // Persist first so the switch stays on while the tunnel is being established.
-            settings.setBlockedPackages(runnable)
+            settings.setBlockedPackages(
+                settings.blockedPackages.first().filterTo(LinkedHashSet()) { it in installedNames },
+            )
             settings.setDataSaverEnabled(true)
             // The operator has just agreed to take the slot (the screen asks first when another
             // VPN is up), so the stale conflict must not colour the status while we connect.
@@ -406,9 +412,8 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             delay(APPLY_DEBOUNCE_MILLIS)
             if (!settings.dataSaverEnabled.first()) return@launch
             val installedNames = listState.value.apps.mapTo(HashSet()) { it.packageName }
-            val runnable = settings.blockedPackages.first()
-                .filterTo(LinkedHashSet()) { it in installedNames }
-            if (runnable.isEmpty()) {
+            val mode = settings.activeFirewallMode.first()
+            if (managedBlockedPackages(mode, installedNames, app.packageName).isEmpty()) {
                 settings.setDataSaverEnabled(false)
                 SaverControl.stop(app)
             } else {

@@ -8,6 +8,7 @@ import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.saver.FirewallMode
 import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
+import com.maknoon.mizan.saver.SaverControl
 import java.time.LocalDate
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -50,6 +51,13 @@ class ModeSetupViewModel(application: Application) : AndroidViewModel(applicatio
             settings.saveFirewallMode(mode.copy(packages = packages))
             settings.setActiveFirewallMode(id)
             settings.setFirewallSetupCompleted()
+            // A tunnel that is already up still holds the old list: the setup screen can run on a
+            // device where protection was switched on before it was answered. Rebuilding it here
+            // is the difference between "the mode changed" and "the mode changed and nothing
+            // happened".
+            if (settings.dataSaverEnabled.first()) {
+                SaverControl.start(getApplication())
+            }
         }
     }
 

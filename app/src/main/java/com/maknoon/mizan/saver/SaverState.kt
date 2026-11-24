@@ -25,9 +25,6 @@ enum class SaverPause {
 
     /** No network at all: nothing to block, and no tunnel to keep alive. */
     NO_CONNECTION,
-
-    /** Connected, but the active mode does not cover this transport (a cellular-only mode on Wi-Fi). */
-    OUT_OF_SCOPE,
 }
 
 /**

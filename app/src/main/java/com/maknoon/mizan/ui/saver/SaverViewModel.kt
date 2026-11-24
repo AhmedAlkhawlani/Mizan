@@ -5,9 +5,8 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
-import com.maknoon.mizan.core.domain.saver.BlockScope
-import com.maknoon.mizan.core.domain.saver.FirewallMode
-import com.maknoon.mizan.core.domain.saver.FirewallPolicy
+import com.maknoon.mizan.core.domain.saver.FirewallList
+import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.data.db.AppUsageDao
@@ -75,12 +74,10 @@ data class SaverUiState(
     val pause: SaverPause = SaverPause.NONE,
     val network: ResolvedNetwork? = null,
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
-    /** Which connections the whole list is blocked on; it belongs to the active mode. */
-    val blockScope: BlockScope = BlockScope.ALL,
-    /** The modes the switcher offers, and the one in force. */
-    val modes: List<FirewallMode> = emptyList(),
-    val activeModeId: String = FirewallMode.GENERAL,
-    val policy: FirewallPolicy = FirewallPolicy.BLOCK_LISTED,
+    /** The lists the operator created, and the one being enforced. */
+    val lists: List<FirewallList> = emptyList(),
+    val activeListId: String = FirewallList.DEFAULT_LIST_ID,
+    val rule: ListRule = ListRule.BLOCK_LISTED,
     /** The chip currently selected above the list. */
     val filter: GuardFilter = GuardFilter.ALL,
     val sort: GuardSort = GuardSort.HEAVIEST,
@@ -123,19 +120,19 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     private data class GuardContext(
         val network: ResolvedNetwork?,
         val traffic: BlockedTrafficSnapshot,
-        val mode: FirewallMode,
-        val modes: List<FirewallMode>,
+        val list: FirewallList,
+        val lists: List<FirewallList>,
         val otherVpn: Boolean,
     )
 
     private val guardContext = combine(
         ResolvedNetworkHolder.state,
         SaverTrafficHolder.snapshot,
-        settings.activeFirewallMode,
-        settings.firewallModes,
+        settings.activeFirewallList,
+        settings.firewallLists,
         otherVpnActive,
-    ) { resolved, traffic, mode, modes, otherVpn ->
-        GuardContext(resolved, traffic, mode, modes, otherVpn)
+    ) { resolved, traffic, list, lists, otherVpn ->
+        GuardContext(resolved, traffic, list, lists, otherVpn)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -147,10 +144,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     ) { enabled, blocked, list, runtime, guard ->
         val installedNames = list.apps.mapTo(HashSet()) { it.packageName }
         val listed = blocked.filterTo(LinkedHashSet()) { it in installedNames }
-        // "Blocked" is the list itself in a block mode, and everything outside the list in an
-        // allow mode. The rows and the counters both read this one set, so the header can never
+        // "Blocked" is the list itself under a block rule, and everything outside the list under
+        // an allow rule. The rows and the counters both read this one set, so the header can never
         // disagree with the switches under it.
-        val blockedInstalled = if (guard.mode.policy == FirewallPolicy.ALLOW_LISTED) {
+        val blockedInstalled = if (guard.list.rule == ListRule.ALLOW_LISTED) {
             installedNames.filterTo(LinkedHashSet()) { it !in listed }
         } else {
             listed
@@ -194,10 +191,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             pause = runtime.pause,
             network = guard.network,
             blockedTraffic = guard.traffic,
-            blockScope = guard.mode.scope,
-            modes = guard.modes,
-            activeModeId = guard.mode.id,
-            policy = guard.mode.policy,
+            lists = guard.lists,
+            activeListId = guard.list.id,
+            rule = guard.list.rule,
             anotherVpnActive = guard.otherVpn,
         )
     }.stateIn(
@@ -250,10 +246,35 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         if (usage.isNotEmpty()) listState.update { it.copy(usage = usage) }
     }
 
-    /** Switching modes switches the list, the scope and the policy in one step. */
-    fun setActiveMode(id: String) {
+    /** Switching lists switches which apps are enforced, so the tunnel is rebuilt. */
+    fun setActiveList(id: String) {
         viewModelScope.launch {
-            settings.setActiveFirewallMode(id)
+            settings.setActiveFirewallList(id)
+            scheduleRuntimeApply()
+        }
+    }
+
+    /** Creates a list, makes it active, and leaves the operator to fill it. */
+    fun createList(name: String, rule: ListRule) {
+        viewModelScope.launch {
+            val id = settings.createFirewallList(name, rule)
+            settings.setActiveFirewallList(id)
+            scheduleRuntimeApply()
+        }
+    }
+
+    /**
+     * Adds or removes one app in a specific list — the second direction of control.
+     *
+     * The operator can work from the list (open it, add apps) or from the app (tap it, choose the
+     * list). Both write the same field, so neither can drift from the other.
+     */
+    fun setListMembership(listId: String, packageName: String, member: Boolean) {
+        viewModelScope.launch {
+            val list = settings.firewallLists.first().firstOrNull { it.id == listId } ?: return@launch
+            val next = if (member) list.packages + packageName else list.packages - packageName
+            if (next == list.packages) return@launch
+            settings.saveFirewallList(list.copy(packages = next))
             scheduleRuntimeApply()
         }
     }
@@ -292,11 +313,11 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             val apps = listState.value
             if (apps.loading) return@launch
             val installedNames = apps.apps.mapTo(HashSet()) { it.packageName }
-            val mode = settings.activeFirewallMode.first()
-            // In an allow mode an empty list is the strongest setting, not the weakest: it blocks
+            val list = settings.activeFirewallList.first()
+            // In an allow list an empty list is the strongest setting, not the weakest: it blocks
             // every managed app. Asking whether the *stored* list is empty would refuse to switch
             // on exactly when the operator asked for the most.
-            val effective = managedBlockedPackages(mode, installedNames, app.packageName)
+            val effective = managedBlockedPackages(list, installedNames, app.packageName)
             if (effective.isEmpty()) return@launch
             // Persist first so the switch stays on while the tunnel is being established.
             settings.setBlockedPackages(
@@ -412,8 +433,8 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             delay(APPLY_DEBOUNCE_MILLIS)
             if (!settings.dataSaverEnabled.first()) return@launch
             val installedNames = listState.value.apps.mapTo(HashSet()) { it.packageName }
-            val mode = settings.activeFirewallMode.first()
-            if (managedBlockedPackages(mode, installedNames, app.packageName).isEmpty()) {
+            val list = settings.activeFirewallList.first()
+            if (managedBlockedPackages(list, installedNames, app.packageName).isEmpty()) {
                 settings.setDataSaverEnabled(false)
                 SaverControl.stop(app)
             } else {

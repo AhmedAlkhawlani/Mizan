@@ -74,14 +74,9 @@ object SaverNotifications {
         stopIntent: PendingIntent,
     ): Notification {
         val context = AppLanguage.localized(base)
-        val text = when (pause) {
-            SaverPause.NO_CONNECTION -> R.string.saver_notification_no_connection
-            SaverPause.OUT_OF_SCOPE -> R.string.saver_notification_out_of_scope
-            SaverPause.NONE -> R.string.saver_notification_no_connection
-        }
         return build(
             context = context,
-            text = context.getString(text),
+            text = context.getString(R.string.saver_notification_no_connection),
             openIntent = openIntent,
             stopIntent = stopIntent,
         )

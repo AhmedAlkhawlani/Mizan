@@ -38,7 +38,7 @@ import com.maknoon.mizan.core.domain.saver.count
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficAccumulator
 import com.maknoon.mizan.core.domain.saver.FlowOwnerCache
 import com.maknoon.mizan.core.domain.saver.IpPacketFields
-import com.maknoon.mizan.core.domain.saver.FirewallPolicy
+import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.parseIpPacketInto
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
@@ -191,7 +191,7 @@ class MizanVpnService : VpnService() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Intent.ACTION_PACKAGE_ADDED) return
             scope.launch {
-                if (settings.activeFirewallMode.first().policy == FirewallPolicy.ALLOW_LISTED) {
+                if (settings.activeFirewallList.first().rule == ListRule.ALLOW_LISTED) {
                     reload()
                 }
             }
@@ -272,8 +272,8 @@ class MizanVpnService : VpnService() {
     private suspend fun establishTunnel(currentGeneration: Int) {
         // Seeded here, before the first read, because the boot receiver can start this service
         // without any screen having opened (the same race the badge default taught us in 1.1.0).
-        settings.seedFirewallModes()
-        val mode = settings.activeFirewallMode.first()
+        settings.seedFirewallLists()
+        val list = settings.activeFirewallList.first()
         if (currentGeneration != generation) return
         if (VpnService.prepare(this) != null) {
             fail(currentGeneration, SaverFailure.CONSENT_MISSING)
@@ -284,13 +284,13 @@ class MizanVpnService : VpnService() {
         // enumerating 270 packages on every network callback.
         val resolved = resolveNetwork()
         if (currentGeneration != generation) return
-        blocking = shouldBlockTraffic(resolved, mode.scope)
+        blocking = shouldBlockTraffic(resolved)
         if (!blocking) {
             // Either there is no network at all, or the mode does not cover this transport. Both
             // mean no tunnel: keeping one up over a connection that does not exist leaves every
             // blocked app retrying into a black hole. The switch stays on and the service keeps
             // listening for a network change.
-            val pause = if (resolved.connected) SaverPause.OUT_OF_SCOPE else SaverPause.NO_CONNECTION
+            val pause = SaverPause.NO_CONNECTION
             settings.setDataSaverEnabled(true)
             SaverStateHolder.publish(SaverState(serviceRunning = true, pause = pause))
             refreshPausedNotification(pause)
@@ -301,7 +301,7 @@ class MizanVpnService : VpnService() {
         // The one place that decides what to admit: a block mode admits its list, an allow mode
         // admits everything except its list and except Mizan. The tunnel is never inverted.
         val blockedPackages = managedBlockedPackages(
-            mode = mode,
+            list = list,
             managedPackages = installed.map { it.packageName },
             selfPackage = packageName,
         )
@@ -376,8 +376,7 @@ class MizanVpnService : VpnService() {
 
     private fun onNetworkChanged() {
         scope.launch {
-            val scope = settings.activeFirewallMode.first().scope
-            if (shouldBlockTraffic(resolveNetwork(), scope) != blocking) {
+            if (shouldBlockTraffic(resolveNetwork()) != blocking) {
                 reload()
             }
         }

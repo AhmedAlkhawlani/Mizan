@@ -8,8 +8,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.lifecycle.viewmodel.compose.viewModel
-import com.maknoon.mizan.ui.setup.ModeSetupViewModel
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -63,7 +61,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val settings = MizanSettings(applicationContext)
                 // Writes the three firewall modes once, carrying an existing list into "general".
-                settings.seedFirewallModes()
+                settings.seedFirewallLists()
                 // Keeps the old badge shape for anyone who already uses the app, so the new
                 // default reaches fresh installs only (docs/16 §4).
                 settings.pinLegacyBadgeStyleForExistingInstall()
@@ -84,15 +82,9 @@ class MainActivity : ComponentActivity() {
                     // an install that already finished it.
                     val onboardingCompleted by settings.onboardingCompleted
                         .collectAsState(initial = null)
-                    val firewallSetupCompleted by settings.firewallSetupCompleted
-                        .collectAsState(initial = null)
-                    val setupViewModel: ModeSetupViewModel = viewModel()
                     MizanApp(
                         shortcutDestination = destination,
                         onboardingCompleted = onboardingCompleted,
-                        firewallSetupCompleted = firewallSetupCompleted,
-                        onFirewallSetupChoice = setupViewModel::apply,
-                        onFirewallSetupLater = setupViewModel::skip,
                         onOnboardingCompleted = {
                             lifecycleScope.launch { settings.setOnboardingCompleted(true) }
                         },

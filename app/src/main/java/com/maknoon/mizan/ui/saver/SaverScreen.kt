@@ -6,7 +6,10 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -82,9 +85,8 @@ import com.maknoon.mizan.core.domain.format.ByteFormatter
 import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
-import com.maknoon.mizan.core.domain.saver.BlockScope
-import com.maknoon.mizan.core.domain.saver.FirewallMode
-import com.maknoon.mizan.core.domain.saver.FirewallPolicy
+import com.maknoon.mizan.core.domain.saver.FirewallList
+import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.usage.GuardFilter
 import com.maknoon.mizan.core.domain.usage.GuardSort
@@ -224,7 +226,9 @@ fun SaverScreen(
         onBlockSelected = viewModel::blockSelected,
         onAllowSelected = viewModel::allowSelected,
         onBlockAllExcept = viewModel::blockAllExcept,
-        onActiveModeChange = viewModel::setActiveMode,
+        onListMembershipChange = viewModel::setListMembership,
+        onActiveListChange = viewModel::setActiveList,
+        onCreateList = viewModel::createList,
         modifier = modifier,
     )
 
@@ -281,8 +285,12 @@ internal fun SaverContent(
     onBlockSelected: (Set<String>) -> Unit = {},
     onAllowSelected: (Set<String>) -> Unit = {},
     onBlockAllExcept: (Set<String>) -> Unit = {},
-    onActiveModeChange: (String) -> Unit = {},
+    onListMembershipChange: (String, String, Boolean) -> Unit = { _, _, _ -> },
+    onActiveListChange: (String) -> Unit = {},
+    onCreateList: (String, ListRule) -> Unit = { _, _ -> },
 ) {
+    var showCreate by rememberSaveable { mutableStateOf(false) }
+    var managingApp by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var selection by rememberSaveable(
         stateSaver = listSaver(save = { it.toList() }, restore = { it.toSet() }),
@@ -304,6 +312,27 @@ internal fun SaverContent(
     val selectionMode = selection.isNotEmpty()
     val allSelected = filtered.isNotEmpty() && filtered.all { it.packageName in selection }
 
+    managingApp?.let { packageName ->
+        val app = uiState.apps.firstOrNull { it.packageName == packageName }
+        AppListsDialog(
+            appLabel = app?.label ?: packageName,
+            lists = uiState.lists,
+            isMember = { list -> packageName in list.packages },
+            onToggle = { list, member -> onListMembershipChange(list.id, packageName, member) },
+            onDismiss = { managingApp = null },
+        )
+    }
+
+    if (showCreate) {
+        CreateListDialog(
+            onDismiss = { showCreate = false },
+            onCreate = { name, rule ->
+                showCreate = false
+                onCreateList(name, rule)
+            },
+        )
+    }
+
     Column(
         modifier = modifier
             .fillMaxSize()
@@ -322,10 +351,11 @@ internal fun SaverContent(
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
-                ModeBar(
-                    modes = uiState.modes,
-                    activeId = uiState.activeModeId,
-                    onSelect = onActiveModeChange,
+                ListBar(
+                    lists = uiState.lists,
+                    activeId = uiState.activeListId,
+                    onSelect = onActiveListChange,
+                    onCreate = { showCreate = true },
                 )
             }
             item {
@@ -350,7 +380,7 @@ internal fun SaverContent(
                     AppsHeader(
                         blockedCount = uiState.blockedCount,
                         allowedCount = uiState.allowedCount,
-                        policy = uiState.policy,
+                        rule = uiState.rule,
                     )
                 }
                 item {
@@ -406,7 +436,7 @@ internal fun SaverContent(
                     AppRow(
                         app = app,
                         blocked = app.packageName in uiState.blockedPackages,
-                        allowListed = uiState.policy == FirewallPolicy.ALLOW_LISTED,
+                        allowListed = uiState.rule == ListRule.ALLOW_LISTED,
                         selectionMode = selectionMode,
                         selected = app.packageName in selection,
                         onBlockedChange = onAppBlockedChange,
@@ -418,6 +448,7 @@ internal fun SaverContent(
                             }
                         },
                         onStartSelection = { selection = setOf(app.packageName) },
+                        onManage = { managingApp = app.packageName },
                     )
                 }
             }
@@ -510,8 +541,6 @@ private fun GuardHeader(
         uiState.pause == SaverPause.NO_CONNECTION ->
             stringResource(R.string.saver_status_no_connection)
 
-        uiState.pause == SaverPause.OUT_OF_SCOPE ->
-            stringResource(R.string.saver_status_out_of_scope)
         uiState.enabled -> stringResource(R.string.saver_status_starting)
         else -> stringResource(R.string.saver_status_stopped)
     }
@@ -773,7 +802,7 @@ private fun NetworkCard(
                 )
                 // The tunnel is up on any connection inside the list's scope, so the current
                 // transport decides the outcome, not the platform's metered flag.
-                val blockingHere = network.connected && uiState.blockScope.covers(network.transport)
+                val blockingHere = network.connected
                 val behavior = when {
                     !uiState.enabled -> R.string.saver_behavior_off
                     !blockingHere -> R.string.saver_behavior_out_of_scope
@@ -805,16 +834,8 @@ private fun NetworkCard(
                 }
             }
         }
-        // Read-only on purpose: the scope belongs to the active mode (docs/16 §5), and the mode
-        // switcher is the one place that changes it. A second control here let the two disagree.
-        Text(
-            text = stringResource(
-                R.string.saver_scope_line,
-                stringResource(uiState.blockScope.labelRes()),
-            ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        // No scope control: a list applies on every network, always. The only thing that can
+        // stop it is having no connection at all, which the status line above already says.
     }
 }
 
@@ -1023,7 +1044,7 @@ private fun TrafficRowItem(row: TrafficRow, modifier: Modifier = Modifier) {
 private fun AppsHeader(
     blockedCount: Int,
     allowedCount: Int,
-    policy: FirewallPolicy,
+    rule: ListRule,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -1055,7 +1076,7 @@ private fun AppsHeader(
         Text(
             text = stringResource(
                 when {
-                    policy == FirewallPolicy.ALLOW_LISTED -> R.string.saver_apps_allow_note
+                    rule == ListRule.ALLOW_LISTED -> R.string.saver_apps_allow_note
                     blockedCount == 0 -> R.string.saver_apps_empty
                     else -> R.string.saver_apps_allowed_note
                 },
@@ -1077,6 +1098,7 @@ private fun AppRow(
     onBlockedChange: (String, Boolean) -> Unit,
     onToggleSelection: () -> Unit,
     onStartSelection: () -> Unit,
+    onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rowModifier = if (selectionMode) {
@@ -1143,6 +1165,16 @@ private fun AppRow(
         )
         StatusTag(blocked = blocked, allowListed = allowListed)
         if (!selectionMode) {
+            // The second direction: pick which of your lists this app belongs to.
+            Text(
+                text = "⋯",
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(8.dp))
+                    .clickable(onClick = onManage)
+                    .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
             Switch(checked = blocked, onCheckedChange = null)
         }
     }
@@ -1376,6 +1408,7 @@ private fun AppPickerRow(
     onCheckedChange: (Boolean) -> Unit,
     onToggleSelection: () -> Unit,
     onStartSelection: () -> Unit,
+    onManage: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val rowModifier = if (selectionMode) {
@@ -1469,11 +1502,158 @@ private fun ExplanationCard(
     }
 }
 
+/**
+ * The operator's lists, and the one being enforced.
+ *
+ * One chip per list plus a "+" that opens the create sheet: nothing here is a fixed template, and
+ * the guard always applies the active list on every network.
+ */
+/**
+ * Name plus rule, nothing else.
+ *
+ * The rule is the one decision a list cannot recover from quietly: "block the listed apps" and
+ * "block everything else" are opposites, and a list created with the wrong one blocks the phone's
+ * browser instead of a game. The two options are spelled out with the consequence in each.
+ */
 @Composable
-private fun ModeBar(
-    modes: List<FirewallMode>,
+private fun CreateListDialog(
+    onDismiss: () -> Unit,
+    onCreate: (String, ListRule) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf("") }
+    var rule by rememberSaveable { mutableStateOf(ListRule.BLOCK_LISTED) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.create_list_title)) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { name = it },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                    label = { Text(text = stringResource(R.string.create_list_name)) },
+                )
+                RuleOption(
+                    selected = rule == ListRule.BLOCK_LISTED,
+                    title = stringResource(R.string.create_list_rule_block),
+                    body = stringResource(R.string.create_list_rule_block_hint),
+                    onSelect = { rule = ListRule.BLOCK_LISTED },
+                )
+                RuleOption(
+                    selected = rule == ListRule.ALLOW_LISTED,
+                    title = stringResource(R.string.create_list_rule_allow),
+                    body = stringResource(R.string.create_list_rule_allow_hint),
+                    onSelect = { rule = ListRule.ALLOW_LISTED },
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onCreate(name, rule) },
+                enabled = name.isNotBlank(),
+            ) {
+                Text(text = stringResource(R.string.create_list_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.saver_selection_cancel))
+            }
+        },
+    )
+}
+
+/**
+ * Which lists this app belongs to.
+ *
+ * Tapping a list adds or removes the app there, in place: no navigation, no confirmation. The
+ * checkmark reflects membership, not "blocked", because under an allow rule membership means the
+ * opposite — the row above already shows the effect.
+ */
+@Composable
+private fun AppListsDialog(
+    appLabel: String,
+    lists: List<FirewallList>,
+    isMember: (FirewallList) -> Boolean,
+    onToggle: (FirewallList, Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = appLabel) },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                lists.forEach { list ->
+                    val member = isMember(list)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .toggleable(value = member, role = Role.Checkbox) { onToggle(list, !member) }
+                            .padding(horizontal = 6.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Checkbox(checked = member, onCheckedChange = null)
+                        Text(text = list.label(), style = MaterialTheme.typography.bodyLarge)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.create_list_done))
+            }
+        },
+    )
+}
+
+@Composable
+private fun RuleOption(
+    selected: Boolean,
+    title: String,
+    body: String,
+    onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .border(
+                width = 1.dp,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.5f)
+                } else {
+                    MaterialTheme.colorScheme.outline
+                },
+                shape = RoundedCornerShape(12.dp),
+            )
+            .selectable(selected = selected, role = Role.RadioButton, onClick = onSelect)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(10.dp),
+        verticalAlignment = Alignment.Top,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(text = title, style = MaterialTheme.typography.titleSmall)
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+@Composable
+private fun ListBar(
+    lists: List<FirewallList>,
     activeId: String,
     onSelect: (String) -> Unit,
+    onCreate: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -1481,25 +1661,26 @@ private fun ModeBar(
             .fillMaxWidth()
             .horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
-        modes.forEach { mode ->
+        lists.forEach { list ->
             FilterChip(
-                selected = mode.id == activeId,
-                onClick = { if (mode.id != activeId) onSelect(mode.id) },
-                label = { Text(text = mode.label()) },
+                selected = list.id == activeId,
+                onClick = { if (list.id != activeId) onSelect(list.id) },
+                label = { Text(text = list.label()) },
             )
         }
+        FilterChip(
+            selected = false,
+            onClick = onCreate,
+            label = { Text(text = stringResource(R.string.list_new)) },
+        )
     }
 }
 
 @Composable
-private fun FirewallMode.label(): String = name ?: stringResource(
-    when (id) {
-        FirewallMode.SAVER -> R.string.mode_saver
-        FirewallMode.PAYMENT -> R.string.mode_payment
-        else -> R.string.mode_general
-    },
-)
+private fun FirewallList.label(): String =
+    if (isDefault) stringResource(R.string.list_default_name) else name
 
 @StringRes
 private fun GuardFilter.labelRes(): Int = when (this) {
@@ -1513,13 +1694,6 @@ private fun GuardFilter.labelRes(): Int = when (this) {
 private fun GuardSort.labelRes(): Int = when (this) {
     GuardSort.HEAVIEST -> R.string.saver_sort_heaviest
     GuardSort.NAME -> R.string.saver_sort_name
-}
-
-@StringRes
-private fun BlockScope.labelRes(): Int = when (this) {
-    BlockScope.ALL -> R.string.saver_scope_all
-    BlockScope.CELLULAR -> R.string.saver_scope_cellular
-    BlockScope.WIFI -> R.string.saver_scope_wifi
 }
 
 @StringRes

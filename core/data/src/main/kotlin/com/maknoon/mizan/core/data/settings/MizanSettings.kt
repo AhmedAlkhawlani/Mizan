@@ -14,7 +14,9 @@ import com.maknoon.mizan.core.domain.saver.BlockScope
 import com.maknoon.mizan.core.domain.saver.FirewallMode
 import com.maknoon.mizan.core.domain.saver.FirewallPolicy
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 
 /** One DataStore for the whole process; the delegate guarantees a single instance per file. */
@@ -67,15 +69,6 @@ class MizanSettings(context: Context) {
 
     suspend fun setDataSaverEnabled(enabled: Boolean) {
         store.edit { preferences -> preferences[DATA_SAVER_ENABLED] = enabled }
-    }
-
-    val blockedPackages: Flow<Set<String>> = store.data
-        .map { preferences -> preferences[BLOCKED_PACKAGES] ?: emptySet() }
-        .distinctUntilChanged()
-
-    suspend fun setBlockedPackages(packages: Set<String>) {
-        val normalized = packages.filterTo(LinkedHashSet()) { it.isNotBlank() }
-        store.edit { preferences -> preferences[BLOCKED_PACKAGES] = normalized }
     }
 
     /**
@@ -158,6 +151,34 @@ class MizanSettings(context: Context) {
             )
         }.ifEmpty { FirewallMode.presets() }
     }
+
+    /**
+     * The list of the active mode.
+     *
+     * Kept under its old name because every screen and the service already read it; the storage
+     * moved per mode, so switching modes switches the list with it.
+     */
+    val blockedPackages: Flow<Set<String>> = combine(
+        activeFirewallModeId,
+        firewallModes,
+    ) { id, modes ->
+        modes.firstOrNull { it.id == id }?.packages ?: emptySet()
+    }.distinctUntilChanged()
+
+    suspend fun setBlockedPackages(packages: Set<String>) {
+        val normalized = packages.filterTo(LinkedHashSet()) { it.isNotBlank() }
+        val id = activeFirewallModeId.first()
+        val mode = firewallModes.first().firstOrNull { it.id == id } ?: return
+        saveFirewallMode(mode.copy(packages = normalized))
+    }
+
+    /** The active mode as one value; the service reads this to decide what to admit. */
+    val activeFirewallMode: Flow<FirewallMode> = combine(
+        activeFirewallModeId,
+        firewallModes,
+    ) { id, modes ->
+        modes.firstOrNull { it.id == id } ?: FirewallMode.defaultMode()
+    }.distinctUntilChanged()
 
     /**
      * Which connections the blocklist applies to.

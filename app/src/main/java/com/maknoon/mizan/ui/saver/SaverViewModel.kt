@@ -123,10 +123,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     private val guardContext = combine(
         ResolvedNetworkHolder.state,
         SaverTrafficHolder.snapshot,
-        settings.blockScope,
+        settings.activeFirewallMode,
         otherVpnActive,
-    ) { resolved, traffic, scope, otherVpn ->
-        GuardContext(resolved, traffic, scope, otherVpn)
+    ) { resolved, traffic, mode, otherVpn ->
+        GuardContext(resolved, traffic, mode.scope, otherVpn)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -274,17 +274,6 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             // VPN is up), so the stale conflict must not colour the status while we connect.
             otherVpnActive.value = false
             SaverControl.start(app)
-        }
-    }
-
-    /**
-     * Changes which connections the list applies to. A running tunnel has to be rebuilt because
-     * the decision changed, not the selection.
-     */
-    fun setBlockScope(scope: BlockScope) {
-        viewModelScope.launch {
-            settings.setBlockScope(scope)
-            scheduleRuntimeApply()
         }
     }
 

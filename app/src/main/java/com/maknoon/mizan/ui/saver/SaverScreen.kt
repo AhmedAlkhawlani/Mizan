@@ -216,7 +216,6 @@ fun SaverScreen(
         },
         onChooseApps = { showingPicker = true },
         onAppBlockedChange = viewModel::setAppBlocked,
-        onBlockScopeChange = viewModel::setBlockScope,
         onUndoBulkChange = viewModel::undoBulkChange,
         modifier = modifier,
     )
@@ -288,7 +287,6 @@ internal fun SaverContent(
     onAppBlockedChange: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     consentRefused: Boolean = false,
-    onBlockScopeChange: (BlockScope) -> Unit = {},
     onUndoBulkChange: () -> Unit = {},
 ) {
     // The rows follow the chip and the sort; the header keeps counting the whole list, so the
@@ -319,7 +317,7 @@ internal fun SaverContent(
                     onRequestConsent = onRequestConsent,
                 )
             }
-            item { NetworkCard(uiState = uiState, onBlockScopeChange = onBlockScopeChange) }
+            item { NetworkCard(uiState = uiState) }
             item { TrafficCard(uiState = uiState) }
 
             if (uiState.appsLoading) {
@@ -654,7 +652,6 @@ private fun StatusLine(text: String, color: Color, modifier: Modifier = Modifier
 @Composable
 private fun NetworkCard(
     uiState: SaverUiState,
-    onBlockScopeChange: (BlockScope) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val network = uiState.network
@@ -743,39 +740,16 @@ private fun NetworkCard(
                 }
             }
         }
-        // One scope for the whole list (docs/16 §5). The operator builds a list of apps and says
-        // where that list is blocked; a switch per app was considered and dropped, because 270
-        // apps times two decisions answers the same single question.
+        // Read-only on purpose: the scope belongs to the active mode (docs/16 §5), and the mode
+        // switcher is the one place that changes it. A second control here let the two disagree.
         Text(
-            text = stringResource(R.string.saver_scope_title),
-            style = MaterialTheme.typography.bodyMedium,
+            text = stringResource(
+                R.string.saver_scope_line,
+                stringResource(uiState.blockScope.labelRes()),
+            ),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        BlockScopeSelector(selected = uiState.blockScope, onSelect = onBlockScopeChange)
-    }
-}
-
-@Composable
-private fun BlockScopeSelector(
-    selected: BlockScope,
-    onSelect: (BlockScope) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        // Natural widths, not three equal thirds: "every network" is a longer word than "Wi-Fi",
-        // and splitting the row evenly clipped it.
-        BlockScope.entries.forEach { scope ->
-            FilterChip(
-                selected = selected == scope,
-                onClick = { if (selected != scope) onSelect(scope) },
-                label = { Text(text = stringResource(scope.labelRes())) },
-                modifier = Modifier.heightIn(min = 40.dp),
-            )
-        }
     }
 }
 

@@ -115,7 +115,7 @@
     <string name="saver_transport_vpn">VPN</string>
     <string name="saver_transport_other">Other network</string>
     <string name="saver_behavior_off">Protection is off — nothing is blocked right now.</string>
-    <string name="saver_scope_title">This list is blocked on</string>
+    <string name="saver_scope_line">Current block scope: %1$s</string>
     <string name="saver_scope_all">Every network</string>
     <string name="saver_scope_cellular">Mobile data</string>
     <string name="saver_scope_wifi">Wi-Fi</string>

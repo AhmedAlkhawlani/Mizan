@@ -4,6 +4,9 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.content.BroadcastReceiver
+import android.content.IntentFilter
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ServiceInfo
@@ -34,6 +37,8 @@ import com.maknoon.mizan.core.domain.saver.count
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficAccumulator
 import com.maknoon.mizan.core.domain.saver.FlowOwnerCache
 import com.maknoon.mizan.core.domain.saver.IpPacketFields
+import com.maknoon.mizan.core.domain.saver.FirewallPolicy
+import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.parseIpPacketInto
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
 import com.maknoon.mizan.core.domain.saver.shouldBlockTraffic
@@ -167,6 +172,29 @@ class MizanVpnService : VpnService() {
             SaverNotifications.startingNotification(this, openIntent, stopIntent),
         )
         connectivityManager.registerNetworkCallback(networkRequest, networkCallback)
+        ContextCompat.registerReceiver(
+            this,
+            packageWatcher,
+            IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") },
+            ContextCompat.RECEIVER_NOT_EXPORTED,
+        )
+    }
+
+    /**
+     * A freshly installed app in an allow-list mode must be blocked like every other app the
+     * operator did not name; without this it would be the one app that slips through, and every
+     * install would be a hole. In a block-list mode a new app is allowed anyway, so nothing
+     * changes and no rebuild is paid for.
+     */
+    private val packageWatcher = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            if (intent?.action != Intent.ACTION_PACKAGE_ADDED) return
+            scope.launch {
+                if (settings.activeFirewallMode.first().policy == FirewallPolicy.ALLOW_LISTED) {
+                    reload()
+                }
+            }
+        }
     }
 
     /**
@@ -202,6 +230,7 @@ class MizanVpnService : VpnService() {
         establishJob?.cancel()
         closeTunnel()
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        runCatching { unregisterReceiver(packageWatcher) }
         scope.cancel()
         SaverStateHolder.markServiceDestroyed()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -217,6 +246,7 @@ class MizanVpnService : VpnService() {
         establishJob?.cancel()
         closeTunnel()
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
+        runCatching { unregisterReceiver(packageWatcher) }
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -239,21 +269,21 @@ class MizanVpnService : VpnService() {
     }
 
     private suspend fun establishTunnel(currentGeneration: Int) {
-        val blockedPackages = settings.blockedPackages.first()
-        val scope = settings.blockScope.first()
+        // Seeded here, before the first read, because the boot receiver can start this service
+        // without any screen having opened (the same race the badge default taught us in 1.1.0).
+        settings.seedFirewallModes()
+        val mode = settings.activeFirewallMode.first()
         if (currentGeneration != generation) return
-        if (blockedPackages.isEmpty()) {
-            fail(currentGeneration, SaverFailure.NO_APPS)
-            return
-        }
         if (VpnService.prepare(this) != null) {
             fail(currentGeneration, SaverFailure.CONSENT_MISSING)
             return
         }
 
+        // The pause decision comes before the package scan: a paused guard must not pay for
+        // enumerating 270 packages on every network callback.
         val resolved = resolveNetwork()
         if (currentGeneration != generation) return
-        blocking = shouldBlockTraffic(resolved, scope)
+        blocking = shouldBlockTraffic(resolved, mode.scope)
         if (!blocking) {
             // Either there is no network at all, or the mode does not cover this transport. Both
             // mean no tunnel: keeping one up over a connection that does not exist leaves every
@@ -267,6 +297,17 @@ class MizanVpnService : VpnService() {
         }
 
         val installed = AndroidInstalledAppsSource(this).appsWithInternetAccess()
+        // The one place that decides what to admit: a block mode admits its list, an allow mode
+        // admits everything except its list and except Mizan. The tunnel is never inverted.
+        val blockedPackages = managedBlockedPackages(
+            mode = mode,
+            managedPackages = installed.map { it.packageName },
+            selfPackage = packageName,
+        )
+        if (blockedPackages.isEmpty()) {
+            fail(currentGeneration, SaverFailure.NO_APPS)
+            return
+        }
         val plan = planVpnTunnel(blockedPackages, installed, packageName)
         if (currentGeneration != generation) return
         if (plan == null) {
@@ -334,8 +375,8 @@ class MizanVpnService : VpnService() {
 
     private fun onNetworkChanged() {
         scope.launch {
-            val blockScope = settings.blockScope.first()
-            if (shouldBlockTraffic(resolveNetwork(), blockScope) != blocking) {
+            val scope = settings.activeFirewallMode.first().scope
+            if (shouldBlockTraffic(resolveNetwork(), scope) != blocking) {
                 reload()
             }
         }

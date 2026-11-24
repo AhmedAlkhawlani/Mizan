@@ -59,7 +59,12 @@ class MainActivity : ComponentActivity() {
             // Keeps the old badge shape for anyone who already uses the app, so the new default
             // reaches fresh installs only (docs/16 §4).
             lifecycleScope.launch {
-                MizanSettings(applicationContext).pinLegacyBadgeStyleForExistingInstall()
+                val settings = MizanSettings(applicationContext)
+                // Writes the three firewall modes once, carrying an existing list into "general".
+                settings.seedFirewallModes()
+                // Keeps the old badge shape for anyone who already uses the app, so the new
+                // default reaches fresh installs only (docs/16 §4).
+                settings.pinLegacyBadgeStyleForExistingInstall()
             }
             // The periodic registration is idempotent; the one-time run makes opening the app
             // refresh the per-app figures instead of waiting up to a quarter of an hour.

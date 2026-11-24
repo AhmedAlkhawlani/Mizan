@@ -117,7 +117,7 @@
     <string name="saver_transport_vpn">VPN</string>
     <string name="saver_transport_other">شبكة أخرى</string>
     <string name="saver_behavior_off">الحماية متوقفة — لا يُحجب شيء الآن.</string>
-    <string name="saver_scope_title">تُحجب هذه القائمة على</string>
+    <string name="saver_scope_line">نطاق الحجب الحالي: %1$s</string>
     <string name="saver_scope_all">كل الشبكات</string>
     <string name="saver_scope_cellular">الخلوي</string>
     <string name="saver_scope_wifi">الواي فاي</string>

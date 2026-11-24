@@ -3,7 +3,8 @@
   ميزان — العلامة الأحادية للأيقونة الصغيرة في شريط الحالة ولتبويب الإعدادات السريعة.
   نفس هندسة ic_launcher_monochrome لكن على شبكة 24dp: النظام يرسمها بحجم 24 ويصبغها بنفسه،
   فالمطلوب صورة ظلّية بيضاء بلا خلفية.
-  المقياس ٠٫٠٥٩٧: قطر الحلقة 352 وحدة × ٠٫٠٥٩٧ ≈ ٢١dp داخل ٢٤، ومركز 256 يقع على ١٢.
+  المقياس ٠٫٠٥٩٧: قطر الحلقة 352 وحدة × ٠٫٠٥٩٧ ≈ ٢١dp داخل ٢٤.
+  الإزاحة تُطبَّق في فضاء الـviewBox لا بعد التحجيم: المركز 256 + translate = 12.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
@@ -15,8 +16,8 @@
         android:pivotY="256"
         android:scaleX="0.0597"
         android:scaleY="0.0597"
-        android:translateX="-3.28"
-        android:translateY="-3.28">
+        android:translateX="-244"
+        android:translateY="-244">
         <!-- الحلقة -->
         <path
             android:pathData="M256,80 a176,176 0 1,0 0.1,0 z"

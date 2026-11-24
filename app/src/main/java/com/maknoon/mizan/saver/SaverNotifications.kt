@@ -62,15 +62,26 @@ object SaverNotifications {
         )
     }
 
-    fun unmeteredNotification(
+    /**
+     * The service is on but has no tunnel. The two reasons read differently on purpose: one is
+     * "there is no network", the other is "this mode does not cover this network", and only the
+     * second one is something the operator can act on.
+     */
+    fun pausedNotification(
         base: Context,
+        pause: SaverPause,
         openIntent: PendingIntent,
         stopIntent: PendingIntent,
     ): Notification {
         val context = AppLanguage.localized(base)
+        val text = when (pause) {
+            SaverPause.NO_CONNECTION -> R.string.saver_notification_no_connection
+            SaverPause.OUT_OF_SCOPE -> R.string.saver_notification_out_of_scope
+            SaverPause.NONE -> R.string.saver_notification_no_connection
+        }
         return build(
             context = context,
-            text = context.getString(R.string.saver_notification_unmetered),
+            text = context.getString(text),
             openIntent = openIntent,
             stopIntent = stopIntent,
         )

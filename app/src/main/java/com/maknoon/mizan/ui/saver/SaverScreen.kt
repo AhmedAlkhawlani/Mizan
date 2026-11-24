@@ -88,6 +88,7 @@ import com.maknoon.mizan.core.domain.usage.GuardFilter
 import com.maknoon.mizan.core.domain.usage.GuardSort
 import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverFailure
+import com.maknoon.mizan.saver.SaverPause
 import com.maknoon.mizan.ui.apps.AppIcon
 import com.maknoon.mizan.ui.component.AppTopBar
 import java.util.LinkedHashSet
@@ -443,7 +444,11 @@ private fun GuardHeader(
         uiState.enabled && uiState.anotherVpnActive ->
             stringResource(R.string.saver_status_other_vpn)
 
-        uiState.unmetered -> stringResource(R.string.saver_status_unmetered)
+        uiState.pause == SaverPause.NO_CONNECTION ->
+            stringResource(R.string.saver_status_no_connection)
+
+        uiState.pause == SaverPause.OUT_OF_SCOPE ->
+            stringResource(R.string.saver_status_out_of_scope)
         uiState.enabled -> stringResource(R.string.saver_status_starting)
         else -> stringResource(R.string.saver_status_stopped)
     }
@@ -451,7 +456,7 @@ private fun GuardHeader(
         failure != null -> MaterialTheme.colorScheme.error
         uiState.active -> MaterialTheme.statusColors.guard
         uiState.enabled && uiState.anotherVpnActive -> MizanPalette.Warning
-        uiState.unmetered -> MaterialTheme.colorScheme.primary
+        uiState.pause != SaverPause.NONE -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     val hintRes = when {

@@ -18,6 +18,7 @@ import com.maknoon.mizan.network.ResolvedNetworkHolder
 import com.maknoon.mizan.saver.OtherVpnDetector
 import com.maknoon.mizan.saver.SaverControl
 import com.maknoon.mizan.saver.SaverFailure
+import com.maknoon.mizan.saver.SaverPause
 import com.maknoon.mizan.saver.SaverStateHolder
 import com.maknoon.mizan.saver.SaverTrafficHolder
 import java.util.LinkedHashSet
@@ -67,7 +68,8 @@ data class SaverUiState(
     val active: Boolean = false,
     val activeBlockedCount: Int = 0,
     val failure: SaverFailure? = null,
-    val unmetered: Boolean = false,
+    /** Why the service is on without a tunnel; [SaverPause.NONE] while one is up. */
+    val pause: SaverPause = SaverPause.NONE,
     val network: ResolvedNetwork? = null,
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
     /** Which connections the whole list is blocked on; every network by default (MizanSettings). */
@@ -172,7 +174,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             active = runtime.active,
             activeBlockedCount = runtime.blockedCount,
             failure = runtime.failure,
-            unmetered = runtime.unmetered,
+            pause = runtime.pause,
             network = guard.network,
             blockedTraffic = guard.traffic,
             blockScope = guard.scope,

@@ -14,20 +14,36 @@ enum class SaverFailure {
 }
 
 /**
+ * Why the service is on but has no tunnel.
+ *
+ * Metering no longer decides anything (the list is blocked on the transports its mode covers), so
+ * the old "unmetered" flag had two meanings and produced a message that was simply wrong: with
+ * every radio off it announced an unmetered network. The two reasons are separate states now.
+ */
+enum class SaverPause {
+    NONE,
+
+    /** No network at all: nothing to block, and no tunnel to keep alive. */
+    NO_CONNECTION,
+
+    /** Connected, but the active mode does not cover this transport (a cellular-only mode on Wi-Fi). */
+    OUT_OF_SCOPE,
+}
+
+/**
  * What the VPN service currently knows.
  *
  * [serviceRunning] says the foreground service exists; [active] says a tunnel is established.
  * They differ while the settings are being read and [blockedCount] is the number of apps the
  * tunnel actually admits, which can be smaller than the stored list after an uninstall.
- * [unmetered] says the service is on but deliberately has no tunnel because the connection is
- * unmetered, so the blocked apps are currently allowed through (6.4).
+ * [pause] says the service is on but deliberately has no tunnel, and why.
  */
 data class SaverState(
     val serviceRunning: Boolean = false,
     val active: Boolean = false,
     val blockedCount: Int = 0,
     val failure: SaverFailure? = null,
-    val unmetered: Boolean = false,
+    val pause: SaverPause = SaverPause.NONE,
 )
 
 /**
@@ -47,7 +63,7 @@ object SaverStateHolder {
     /** Keeps a failure visible after the service stops itself; clears the running flags. */
     fun markServiceDestroyed() {
         currentState.update {
-            it.copy(serviceRunning = false, active = false, blockedCount = 0, unmetered = false)
+            it.copy(serviceRunning = false, active = false, blockedCount = 0, pause = SaverPause.NONE)
         }
     }
 

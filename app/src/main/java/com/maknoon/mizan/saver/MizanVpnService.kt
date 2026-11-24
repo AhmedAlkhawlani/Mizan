@@ -88,10 +88,10 @@ class MizanVpnService : VpnService() {
         .build()
 
     /**
-     * Re-evaluates the firewall when the network changes (6.4): joining an unmetered network
-     * releases the blocked apps, and leaving one re-blocks them. A rebuild happens only when the
-     * metered decision actually flips, so a capability flutter on the underlying network does
-     * not tear the tunnel down for nothing.
+     * Re-evaluates the firewall when the network changes (6.4): losing the connection, or moving
+     * to a transport the mode does not cover, releases the blocked apps; coming back re-blocks
+     * them. A rebuild happens only when that decision actually flips, so a capability flutter on
+     * the underlying network does not tear the tunnel down for nothing.
      */
     private val networkCallback = object : ConnectivityManager.NetworkCallback() {
         override fun onAvailable(network: Network) = onNetworkChanged()
@@ -255,12 +255,14 @@ class MizanVpnService : VpnService() {
         if (currentGeneration != generation) return
         blocking = shouldBlockTraffic(resolved, scope)
         if (!blocking) {
-            // The current connection is outside the list's scope (6.4): blocked apps are allowed
-            // through, so no tunnel is built. The switch stays on and the service keeps
+            // Either there is no network at all, or the mode does not cover this transport. Both
+            // mean no tunnel: keeping one up over a connection that does not exist leaves every
+            // blocked app retrying into a black hole. The switch stays on and the service keeps
             // listening for a network change.
+            val pause = if (resolved.connected) SaverPause.OUT_OF_SCOPE else SaverPause.NO_CONNECTION
             settings.setDataSaverEnabled(true)
-            SaverStateHolder.publish(SaverState(serviceRunning = true, unmetered = true))
-            refreshUnmeteredNotification()
+            SaverStateHolder.publish(SaverState(serviceRunning = true, pause = pause))
+            refreshPausedNotification(pause)
             return
         }
 
@@ -530,11 +532,11 @@ class MizanVpnService : VpnService() {
         )
     }
 
-    private fun refreshUnmeteredNotification() {
+    private fun refreshPausedNotification(pause: SaverPause) {
         if (!canPostNotifications()) return
         notificationManager.notify(
             SaverNotifications.NOTIFICATION_ID,
-            SaverNotifications.unmeteredNotification(this, openIntent, stopIntent),
+            SaverNotifications.pausedNotification(this, pause, openIntent, stopIntent),
         )
     }
 

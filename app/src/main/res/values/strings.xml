@@ -95,7 +95,8 @@
     <string name="saver_revoke_note">يمكنك سحب الموافقة من إعدادات VPN في النظام في أي وقت.</string>
     <string name="saver_status_starting">جارٍ تشغيل الحماية…</string>
     <string name="saver_status_stopped">الحماية متوقفة.</string>
-    <string name="saver_status_unmetered">متصل بشبكة غير محدودة — التطبيقات المحظورة مسموحة الآن.</string>
+    <string name="saver_status_no_connection">لا اتصال — لا شيء يُحجب الآن.</string>
+    <string name="saver_status_out_of_scope">الوضع الحالي لا يحجب هذه الشبكة — التطبيقات المحظورة مسموحة الآن.</string>
     <string name="saver_status_other_vpn">متوقفة: تطبيق VPN آخر يعمل الآن.</string>
     <string name="saver_vpn_conflict_title">هناك VPN آخر يعمل</string>
     <string name="saver_vpn_conflict_body">أندرويد يسمح بـVPN واحد فقط. تشغيل حماية ميزان سيوقف التطبيق الآخر الآن، وستحتاج إلى إعادة تشغيله بنفسك لاحقاً.</string>
@@ -191,7 +192,8 @@
     <string name="saver_notification_channel">حماية الشبكة</string>
     <string name="saver_notification_channel_description">إشعار دائم يبيّن أن جدار الحماية يعمل، مع زر إيقاف فوري.</string>
     <string name="saver_notification_starting">جارٍ تشغيل الحماية…</string>
-    <string name="saver_notification_unmetered">الشبكة غير محدودة — التطبيقات المحظورة مسموحة.</string>
+    <string name="saver_notification_no_connection">لا اتصال — لا شيء يُحجب.</string>
+    <string name="saver_notification_out_of_scope">هذه الشبكة خارج نطاق الوضع — التطبيقات المحظورة مسموحة.</string>
     <string name="saver_notification_action_stop">إيقاف الحماية</string>
 
     <plurals name="saver_active_status">

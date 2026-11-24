@@ -1,0 +1,265 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ميزان — الأوضاع والتهيئة الأولى وقائمة واحدة</title>
+<style>
+  :root{
+    --bg:#07090D; --panel:#0B0E13; --card:#11151C; --card2:#161C25;
+    --line:#232B36; --line2:#2E3845;
+    --text:#F5F7FA; --muted:#8A93A6; --dim:#5F6B7C;
+    --cyan:#22D3EE; --pink:#F472B6; --green:#34D399; --amber:#F59E0B; --red:#EF4444;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:-apple-system,"SF Arabic","Segoe UI",system-ui,sans-serif;
+       padding:32px 20px 60px;line-height:1.55}
+  .wrap{max-width:1140px;margin:0 auto}
+  h1{font-size:21px;font-weight:600;margin:0 0 6px}
+  .sub{color:var(--muted);font-size:13px;margin:0 0 4px}
+  .note{color:var(--dim);font-size:11.5px;margin:0 0 26px}
+  .grid{display:flex;gap:24px;flex-wrap:wrap;align-items:flex-start;justify-content:center}
+  .col{flex:1 1 270px;min-width:256px;max-width:320px}
+  .cap{font-size:12.5px;color:var(--muted);margin:0 0 10px;min-height:56px}
+  .cap b{color:var(--text);font-weight:600}
+
+  .phone{position:relative;width:100%;max-width:288px;height:552px;margin:0 auto;
+         background:var(--panel);border:1px solid var(--line);border-radius:30px;overflow:hidden}
+  .statusbar{position:absolute;top:0;left:0;right:0;height:24px;display:flex;
+             align-items:center;justify-content:space-between;padding:0 14px;
+             font-size:9.5px;color:var(--dim);z-index:9}
+  .screen{position:absolute;inset:0;padding:28px 0 0;display:flex;flex-direction:column}
+
+  .topbar{padding:4px 12px 6px;display:flex;align-items:center;gap:10px;flex:none}
+  .topbar h3{margin:0;font-size:15px;font-weight:600;flex:1}
+
+  /* شريط الأوضاع */
+  .modes{display:flex;gap:5px;padding:0 12px 8px;flex:none}
+  .mode{flex:none;font-size:10.5px;padding:5px 11px;border-radius:9px;
+        border:1px solid var(--line2);color:var(--muted);white-space:nowrap}
+  .mode.on{background:rgba(244,114,182,.15);border-color:#5A2440;color:#F9A8D4;font-weight:600}
+  .mode.add{padding:5px 9px;color:var(--dim)}
+
+  .policy{margin:0 12px 8px;border:1px solid var(--line2);border-radius:11px;
+          background:var(--card);padding:8px 10px;flex:none;font-size:10px;color:var(--muted)}
+  .policy b{color:var(--text);font-weight:600}
+  .policy .warn{color:var(--amber)}
+
+  .search{margin:0 12px 8px;height:32px;border:1px solid var(--line2);border-radius:10px;
+          display:flex;align-items:center;gap:7px;padding:0 10px;color:var(--dim);font-size:11.5px;
+          background:var(--card);flex:none}
+  .chips{display:flex;gap:6px;padding:0 12px 6px;flex-wrap:nowrap;overflow:hidden;flex:none}
+  .chip{font-size:10px;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);
+        color:var(--muted);white-space:nowrap}
+  .chip.on{background:rgba(34,211,238,.14);border-color:#1E4B55;color:var(--cyan);font-weight:600}
+  .sortline{padding:0 12px 4px;font-size:9px;color:var(--dim);display:flex;
+            justify-content:space-between;flex:none}
+
+  .list{flex:1;overflow:hidden;padding:0 10px}
+  .row{display:flex;align-items:center;gap:9px;padding:6px 6px;border-radius:10px}
+  .row+.row{border-top:1px solid rgba(35,43,54,.55)}
+  .appicon{width:28px;height:28px;border-radius:8px;flex:none;display:flex;align-items:center;
+           justify-content:center;font-size:11px;font-weight:700;color:#0B0E13}
+  .meta{flex:1;min-width:0}
+  .name{font-size:11.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .sub2{font-size:9px;color:var(--dim);display:flex;align-items:center;gap:5px;white-space:nowrap}
+  .pkg{font-family:ui-monospace,monospace;direction:ltr;opacity:.85}
+  .bytes{font-size:9px;color:var(--muted);flex:none}
+  .sw{width:32px;height:18px;border-radius:999px;background:#2A3340;position:relative;flex:none}
+  .sw i{position:absolute;top:2px;right:2px;width:14px;height:14px;border-radius:50%;
+        background:#8A93A6;display:block}
+  .sw.on{background:rgba(239,68,68,.55)}
+  .sw.on i{right:auto;left:2px;background:#FEE2E2}
+  .sw.allow{background:rgba(52,211,153,.5)}
+  .sw.allow i{right:auto;left:2px;background:#D1FAE5}
+
+  /* التهيئة الأولى */
+  .setup{padding:8px 14px 0;display:flex;flex-direction:column;gap:10px;flex:1}
+  .setup h2{margin:6px 0 2px;font-size:17px;font-weight:600}
+  .setup p{margin:0;font-size:11.5px;color:var(--muted)}
+  .card{border:1px solid var(--line2);border-radius:14px;background:var(--card);padding:11px 12px}
+  .card.pick{border-color:#5A2440;background:rgba(244,114,182,.07)}
+  .card h4{margin:0 0 3px;font-size:12.5px;font-weight:600}
+  .card span{font-size:10.5px;color:var(--muted);display:block}
+  .card .badge{float:left;font-size:8.5px;padding:1px 6px;border-radius:6px;
+               background:rgba(244,114,182,.18);color:#F9A8D4}
+  .cta{margin:6px 0 0;text-align:center;font-size:11px;color:var(--dim)}
+
+  .legend{margin-top:30px;border-top:1px solid var(--line);padding-top:18px}
+  .legend h2{font-size:14px;margin:0 0 8px}
+  .legend table{width:100%;border-collapse:collapse;font-size:12px}
+  .legend td{padding:6px 8px;border-bottom:1px solid rgba(35,43,54,.6);vertical-align:top}
+  .legend td:first-child{color:var(--muted);white-space:nowrap;width:22%}
+  .ok{color:var(--green)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>الأوضاع · التهيئة الأولى · قائمة واحدة</h1>
+  <p class="sub">الوضع = اسم + نطاق + قائمة + سياسة. النطاق خاصية للوضع، فلا مُحدِّد نطاق على الشاشة.</p>
+  <p class="note">مُحدِّد «كل الشبكات / خلوي / واي فاي» يُحذف: «توفير» يعني خلوي، و«عام» يعني الكل.</p>
+
+  <div class="grid">
+
+    <!-- 1 -->
+    <div class="col">
+      <p class="cap"><b>١ — وضع «عام»</b><br>يحجب القائمة على كل الشبكات. الشاشة نفسها هي القائمة: لا نافذة اختيار منفصلة.</p>
+      <div class="phone">
+        <div class="statusbar"><span>٩:٤١</span><span>‎▮▮ ٣٦٪</span></div>
+        <div class="screen">
+          <div class="topbar"><h3>الحماية</h3></div>
+          <div class="modes">
+            <span class="mode on">عام</span>
+            <span class="mode">توفير</span>
+            <span class="mode">دفع</span>
+            <span class="mode add">+</span>
+          </div>
+          <div class="policy">«عام» يحجب <b>٤ تطبيقات</b> على كل الشبكات — خلوية أو واي فاي.</div>
+          <div class="search"><span>⌕</span><span>ابحث باسم التطبيق أو الحزمة</span></div>
+          <div class="chips">
+            <span class="chip on">الكل</span><span class="chip">المحظورة ٤</span>
+            <span class="chip">الأكثر استهلاكاً</span><span class="chip">حديثة</span>
+          </div>
+          <div class="sortline"><span>الترتيب: الأكثر استهلاكاً</span><span>٤ محظورة · ٢٦٦ مسموحة</span></div>
+          <div class="list">
+            <div class="row">
+              <div class="appicon" style="background:#7C3AED">ي</div>
+              <div class="meta"><div class="name">يوتيوب</div>
+                <div class="sub2"><span class="pkg">com.google.android.youtube</span></div></div>
+              <span class="bytes">١.٢ ج.ب</span><div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#EC4899">إ</div>
+              <div class="meta"><div class="name">إنستغرام</div>
+                <div class="sub2"><span class="pkg">com.instagram.android</span></div></div>
+              <span class="bytes">٨٤٠ م.ب</span><div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#2563EB">ت</div>
+              <div class="meta"><div class="name">تيليجرام</div>
+                <div class="sub2"><span class="pkg">org.telegram.messenger</span></div></div>
+              <span class="bytes">٣١٢ م.ب</span><div class="sw on"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#059669">و</div>
+              <div class="meta"><div class="name">واتساب</div>
+                <div class="sub2"><span class="pkg">com.whatsapp</span></div></div>
+              <span class="bytes">١٩٦ م.ب</span><div class="sw"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#475569">خ</div>
+              <div class="meta"><div class="name">خرائط</div>
+                <div class="sub2"><span class="pkg">com.google.android.apps.maps</span></div></div>
+              <span class="bytes">٨٨ م.ب</span><div class="sw"><i></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 2 -->
+    <div class="col">
+      <p class="cap"><b>٢ — وضع «دفع»</b><br>القائمة تصير قائمة سماح: كل ما ليس فيها يُحجب. المفتاح الأخضر يعني «مسموح»، والعدّاد يعرض المحجوب لا المسموح.</p>
+      <div class="phone">
+        <div class="statusbar"><span>٩:٤١</span><span>‎▮▮ ٣٦٪</span></div>
+        <div class="screen">
+          <div class="topbar"><h3>الحماية</h3></div>
+          <div class="modes">
+            <span class="mode">عام</span>
+            <span class="mode">توفير</span>
+            <span class="mode on">دفع</span>
+            <span class="mode add">+</span>
+          </div>
+          <div class="policy">«دفع» يحجب <b class="warn">٢٦٢ تطبيقاً</b> ويسمح لـ<b>٨ فقط</b> — بما فيها ميزان.</div>
+          <div class="search"><span>⌕</span><span>ابحث باسم التطبيق أو الحزمة</span></div>
+          <div class="chips">
+            <span class="chip on">المسموحة ٨</span><span class="chip">الكل</span>
+            <span class="chip">الأكثر استهلاكاً</span>
+          </div>
+          <div class="list" style="padding-top:4px">
+            <div class="row">
+              <div class="appicon" style="background:#0EA5E9">ج</div>
+              <div class="meta"><div class="name">جوالي</div>
+                <div class="sub2"><span class="pkg">com.jawali.wallet</span></div></div>
+              <span class="bytes">٤ م.ب</span><div class="sw allow"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#059669">و</div>
+              <div class="meta"><div class="name">واتساب</div>
+                <div class="sub2"><span class="pkg">com.whatsapp</span></div></div>
+              <span class="bytes">١٩٦ م.ب</span><div class="sw allow"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#475569">خ</div>
+              <div class="meta"><div class="name">خرائط</div>
+                <div class="sub2"><span class="pkg">com.google.android.apps.maps</span></div></div>
+              <span class="bytes">٨٨ م.ب</span><div class="sw allow"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#DC2626">ك</div>
+              <div class="meta"><div class="name">كريم</div>
+                <div class="sub2"><span class="pkg">com.careem.acma</span></div></div>
+              <span class="bytes">—</span><div class="sw allow"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#7C3AED">ي</div>
+              <div class="meta"><div class="name">يوتيوب</div>
+                <div class="sub2"><span class="pkg">com.google.android.youtube</span></div></div>
+              <span class="bytes">١.٢ ج.ب</span><div class="sw"><i></i></div>
+            </div>
+            <div class="row">
+              <div class="appicon" style="background:#EC4899">إ</div>
+              <div class="meta"><div class="name">إنستغرام</div>
+                <div class="sub2"><span class="pkg">com.instagram.android</span></div></div>
+              <span class="bytes">٨٤٠ م.ب</span><div class="sw"><i></i></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 3 -->
+    <div class="col">
+      <p class="cap"><b>٣ — التهيئة الأولى</b><br>شاشة واحدة، ثلاث بطاقات، وزر «لاحقاً». تظهر مرة واحدة بعد التثبيت.</p>
+      <div class="phone">
+        <div class="statusbar"><span>٩:٤١</span><span>‎▮▮ ٣٦٪</span></div>
+        <div class="screen">
+          <div class="setup">
+            <h2>كيف تحمي بياناتك؟</h2>
+            <p>اختر وضعاً الآن، وتستطيع تغييره في أي وقت.</p>
+            <div class="card pick">
+              <span class="badge">موصى به</span>
+              <h4>احمِ بياناتي</h4>
+              <span>يحجب على الخلوي فقط، ويقترح أكثر ١٠ تطبيقات استهلاكاً في الخلفية لتراجعها.</span>
+            </div>
+            <div class="card">
+              <h4>وضع الدفع</h4>
+              <span>يسمح للمحافظ والمراسلة والخرائط فقط، ويحجب الباقي على كل الشبكات.</span>
+            </div>
+            <div class="card">
+              <h4>سأختار بنفسي</h4>
+              <span>قائمة فارغة، وتبنيها كما تريد.</span>
+            </div>
+            <p class="cta">لاحقاً</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <div class="legend">
+    <h2>القرارات التي يحسمها هذا النموذج</h2>
+    <table>
+      <tr><td>مُحدِّد النطاق</td><td><b>حُذف.</b> «عام» = كل الشبكات، «توفير» = الخلوي، «دفع» = كل الشبكات مع سياسة معكوسة. لا سؤال عن «محدودة/غير محدودة» في أي مكان.</td></tr>
+      <tr><td>قائمة واحدة</td><td>نافذة الاختيار المنفصلة تُلغى: الشرائح والبحث والترتيب والتحديد تعمل على شاشة الحماية نفسها. هذا يحلّ ملاحظتي الصادقة.</td></tr>
+      <tr><td>«دفع» لا يعكس النفق</td><td class="ok">يبقى <code>addAllowedApplication</code> كما هو. المحجوب يُحسب في <code>:core/domain</code>: (التطبيقات المُدارة − المسموحة − ميزان). فلا تدخل خدمات النواة (<code>uid &lt; 10000</code>) النفق أبداً.</td></tr>
+      <tr><td>تطبيق جديد</td><td>أثناء «دفع» يُراقَب <code>PACKAGE_ADDED</code> ويُضاف إلى المحجوب تلقائياً — وإلا صار كل تثبيت ثغرة.</td></tr>
+      <tr><td>العدّاد</td><td>في «دفع» يعرض المحجوب (٢٦٢) لا المسموح (٨)، لأن هذا ما يهمّ المستخدم.</td></tr>
+      <tr><td class="warn">حدّ صادق</td><td>«أكثر ١٠ تطبيقات في الخلفية» يحتاج تمييز خلفية/أمامية من <code>NetworkStats</code>، وهو غير مقروء في مشروعنا اليوم — سأقترح «أكثر ١٠ استهلاكاً» بلا ادّعاء الخلفية، أو أؤجّلها.</td></tr>
+    </table>
+  </div>
+</div>
+</body>
+</html>

@@ -11,6 +11,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.maknoon.mizan.core.domain.cycle.BillingCycleCalculator
 import com.maknoon.mizan.core.domain.saver.BlockScope
+import com.maknoon.mizan.core.domain.saver.FirewallMode
+import com.maknoon.mizan.core.domain.saver.FirewallPolicy
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -74,6 +76,87 @@ class MizanSettings(context: Context) {
     suspend fun setBlockedPackages(packages: Set<String>) {
         val normalized = packages.filterTo(LinkedHashSet()) { it.isNotBlank() }
         store.edit { preferences -> preferences[BLOCKED_PACKAGES] = normalized }
+    }
+
+    /**
+     * The firewall modes, in the order the switcher shows them.
+     *
+     * Stored as one string set of ids plus a few keys per mode rather than a JSON blob: there is
+     * no serialization dependency in this project, and a hand-rolled parser is another thing that
+     * can break on an upgrade. Absent means "not seeded yet"; [seedFirewallModes] writes the three
+     * presets once, carrying the old flat list into "general" so an existing selection survives.
+     */
+    val firewallModes: Flow<List<FirewallMode>> = store.data
+        .map { preferences -> readModes(preferences) }
+        .distinctUntilChanged()
+
+    val activeFirewallModeId: Flow<String> = store.data
+        .map { preferences ->
+            preferences[ACTIVE_FIREWALL_MODE] ?: FirewallMode.GENERAL
+        }
+        .distinctUntilChanged()
+
+    suspend fun setActiveFirewallMode(id: String) {
+        store.edit { preferences -> preferences[ACTIVE_FIREWALL_MODE] = id }
+    }
+
+    suspend fun saveFirewallMode(mode: FirewallMode) {
+        store.edit { preferences ->
+            val ids = preferences[FIREWALL_MODES]?.toMutableSet() ?: LinkedHashSet()
+            ids.add(mode.id)
+            preferences[FIREWALL_MODES] = ids
+            preferences[modeNameKey(mode.id)] = mode.name ?: ""
+            preferences[modeScopeKey(mode.id)] = mode.scope.name
+            preferences[modePolicyKey(mode.id)] = mode.policy.name
+            preferences[modePackagesKey(mode.id)] = mode.packages
+        }
+    }
+
+    /**
+     * Writes the three presets once, so a device that has been running 1.1.x keeps its list.
+     *
+     * The flat `blockedPackages`/`blockScope` pair becomes the "general" mode: that is what those
+     * two settings meant. Idempotent — an existing mode set is left alone.
+     */
+    suspend fun seedFirewallModes() {
+        store.edit { preferences ->
+            if (!preferences[FIREWALL_MODES].isNullOrEmpty()) return@edit
+            val legacyPackages = preferences[BLOCKED_PACKAGES] ?: emptySet()
+            val legacyScope = preferences[BLOCK_SCOPE]
+                ?.let { stored -> BlockScope.entries.firstOrNull { it.name == stored } }
+                ?: legacyBlockScope(preferences)
+            val seeded = seedModes(legacyPackages, legacyScope)
+            preferences[FIREWALL_MODES] = seeded.mapTo(LinkedHashSet()) { it.id }
+            seeded.forEach { mode ->
+                preferences[modeNameKey(mode.id)] = mode.name ?: ""
+                preferences[modeScopeKey(mode.id)] = mode.scope.name
+                preferences[modePolicyKey(mode.id)] = mode.policy.name
+                preferences[modePackagesKey(mode.id)] = mode.packages
+            }
+            if (preferences[ACTIVE_FIREWALL_MODE] == null) {
+                preferences[ACTIVE_FIREWALL_MODE] = FirewallMode.GENERAL
+            }
+        }
+    }
+
+    private fun readModes(preferences: Preferences): List<FirewallMode> {
+        val ids = preferences[FIREWALL_MODES]
+        if (ids.isNullOrEmpty()) return FirewallMode.presets()
+        return ids.mapNotNull { id ->
+            val scope = preferences[modeScopeKey(id)]
+                ?.let { stored -> BlockScope.entries.firstOrNull { it.name == stored } }
+                ?: return@mapNotNull null
+            val policy = preferences[modePolicyKey(id)]
+                ?.let { stored -> FirewallPolicy.entries.firstOrNull { it.name == stored } }
+                ?: FirewallPolicy.BLOCK_LISTED
+            FirewallMode(
+                id = id,
+                name = preferences[modeNameKey(id)]?.takeIf { it.isNotBlank() },
+                scope = scope,
+                policy = policy,
+                packages = preferences[modePackagesKey(id)] ?: emptySet(),
+            )
+        }.ifEmpty { FirewallMode.presets() }
     }
 
     /**
@@ -212,6 +295,14 @@ class MizanSettings(context: Context) {
         val STATUS_BAR_SHOW_BYTES = booleanPreferencesKey("status_bar_show_bytes")
         val STATUS_BAR_BADGE_STYLE = stringPreferencesKey("status_bar_badge_style")
         val BADGE_STYLE_MIGRATED = booleanPreferencesKey("badge_style_migration_done")
+        val FIREWALL_MODES = stringSetPreferencesKey("firewall_modes")
+        val ACTIVE_FIREWALL_MODE = stringPreferencesKey("active_firewall_mode")
+
+        fun modeNameKey(id: String) = stringPreferencesKey("firewall_mode_" + id + "_name")
+        fun modeScopeKey(id: String) = stringPreferencesKey("firewall_mode_" + id + "_scope")
+        fun modePolicyKey(id: String) = stringPreferencesKey("firewall_mode_" + id + "_policy")
+        fun modePackagesKey(id: String) =
+            stringSetPreferencesKey("firewall_mode_" + id + "_packages")
         val STATUS_BAR_BOLD_GLYPHS = booleanPreferencesKey("status_bar_bold_glyphs")
         const val DEFAULT_CYCLE_START_DAY = BillingCycleCalculator.MIN_START_DAY
     }
@@ -235,6 +326,24 @@ internal fun isUpdatedInstall(
     lastUpdateTime: Long,
     freshWindowMillis: Long = 60_000L,
 ): Boolean = lastUpdateTime - firstInstallTime > freshWindowMillis
+
+/**
+ * The three modes as they are written on first run.
+ *
+ * "General" inherits the flat list and scope from 1.1.x, because that pair was the only mode that
+ * existed. The other two start empty: an allow list that arrives pre-filled with apps the operator
+ * never chose would be a firewall they did not ask for.
+ */
+internal fun seedModes(
+    legacyPackages: Set<String>,
+    legacyScope: BlockScope,
+): List<FirewallMode> = FirewallMode.presets().map { preset ->
+    if (preset.id == FirewallMode.GENERAL) {
+        preset.copy(packages = legacyPackages, scope = legacyScope)
+    } else {
+        preset
+    }
+}
 
 internal fun legacyBlockScope(preferences: Preferences): BlockScope =
     if (preferences[PROTECT_EVERY_NETWORK] == false) {

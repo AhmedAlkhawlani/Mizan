@@ -7,32 +7,29 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
+/**
+ * Every list is an allow list: what the operator adds is allowed, everything else is blocked.
+ * The tunnel still receives a block list, which is what keeps framework services out of it.
+ */
 class FirewallListTest {
 
     private val managed = listOf("com.a", "com.b", "com.c", "com.maknoon.mizan")
     private val self = "com.maknoon.mizan"
 
     @Test
-    fun `a block list admits exactly the listed apps`() {
-        assertEquals(setOf("com.a", "com.c"), managedBlockedPackages(block("com.a", "com.c"), managed, self))
+    fun `an empty allow list blocks every managed app`() {
+        assertEquals(setOf("com.a", "com.b", "com.c"), managedBlockedPackages(allow(), managed, self))
     }
 
     @Test
-    fun `a block list drops apps that are no longer installed`() {
-        assertEquals(setOf("com.a"), managedBlockedPackages(block("com.a", "com.gone"), managed, self))
-    }
-
-    /** The whole point of the rule: the tunnel still gets an allow list, never a deny list. */
-    @Test
-    fun `an allow list admits everything except the allowed apps`() {
+    fun `the allowed apps are the only ones admitted`() {
         assertEquals(setOf("com.b", "com.c"), managedBlockedPackages(allow("com.a"), managed, self))
     }
 
     @Test
-    fun `an empty allow list blocks every managed app but Mizan`() {
-        val blocked = managedBlockedPackages(allow(), managed, self)
-        assertEquals(setOf("com.a", "com.b", "com.c"), blocked)
-        assertFalse(self in blocked)
+    fun `allowing every app leaves nothing to block`() {
+        val blocked = managedBlockedPackages(allow("com.a", "com.b", "com.c"), managed, self)
+        assertTrue(blocked.isEmpty())
     }
 
     /** Naming Mizan in its own allow list must not tunnel it: the sync would lose the network. */
@@ -49,9 +46,9 @@ class FirewallListTest {
     }
 
     @Test
-    fun `the default list blocks what it is given and is the only one marked default`() {
+    fun `the default list starts empty and is the only one marked default`() {
         val default = FirewallList.default()
-        assertEquals(ListRule.BLOCK_LISTED, default.rule)
+        assertTrue(default.packages.isEmpty())
         assertTrue(default.isDefault)
         assertFalse(default.copy(id = "list-1").isDefault)
     }
@@ -63,12 +60,10 @@ class FirewallListTest {
         assertFalse(shouldBlockTraffic(network(connected = false)))
     }
 
-    private fun block(vararg packages: String) = FirewallList(
-        id = "l", name = "n", rule = ListRule.BLOCK_LISTED, packages = packages.toSet(),
-    )
-
     private fun allow(vararg packages: String) = FirewallList(
-        id = "l", name = "n", rule = ListRule.ALLOW_LISTED, packages = packages.toSet(),
+        id = "l",
+        name = "n",
+        packages = packages.toSet(),
     )
 
     private fun network(connected: Boolean) = ResolvedNetwork(

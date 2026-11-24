@@ -18,6 +18,7 @@ import com.maknoon.mizan.app.MizanApp
 import com.maknoon.mizan.app.ShortcutTarget
 import com.maknoon.mizan.app.shortcutTarget
 import com.maknoon.mizan.core.data.settings.MizanSettings
+import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
 import com.maknoon.mizan.core.domain.saver.SaverAutoStart
 import com.maknoon.mizan.core.domain.saver.saverAutoStart
@@ -61,7 +62,7 @@ class MainActivity : ComponentActivity() {
             lifecycleScope.launch {
                 val settings = MizanSettings(applicationContext)
                 // Writes the three firewall modes once, carrying an existing list into "general".
-                settings.seedFirewallLists()
+                settings.seedFirewallLists(AndroidDefaultApps(applicationContext).allowList().toSet())
                 // Keeps the old badge shape for anyone who already uses the app, so the new
                 // default reaches fresh installs only (docs/16 §4).
                 settings.pinLegacyBadgeStyleForExistingInstall()

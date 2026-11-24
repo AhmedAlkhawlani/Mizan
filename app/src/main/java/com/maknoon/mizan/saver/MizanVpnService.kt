@@ -31,6 +31,7 @@ import com.maknoon.mizan.app.AppLanguage
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
 import com.maknoon.mizan.core.data.network.NetworkProfilesRepository
 import com.maknoon.mizan.core.data.settings.MizanSettings
+import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.saver.ParsedIpPacket
@@ -38,7 +39,6 @@ import com.maknoon.mizan.core.domain.saver.count
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficAccumulator
 import com.maknoon.mizan.core.domain.saver.FlowOwnerCache
 import com.maknoon.mizan.core.domain.saver.IpPacketFields
-import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.parseIpPacketInto
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
@@ -182,19 +182,14 @@ class MizanVpnService : VpnService() {
     }
 
     /**
-     * A freshly installed app in an allow-list mode must be blocked like every other app the
-     * operator did not name; without this it would be the one app that slips through, and every
-     * install would be a hole. In a block-list mode a new app is allowed anyway, so nothing
-     * changes and no rebuild is paid for.
+     * A freshly installed app is blocked like every other app the operator did not name — every
+     * list is an allow list — so the tunnel has to be rebuilt to include it. Without this, each
+     * install would be the one hole in the firewall.
      */
     private val packageWatcher = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Intent.ACTION_PACKAGE_ADDED) return
-            scope.launch {
-                if (settings.activeFirewallList.first().rule == ListRule.ALLOW_LISTED) {
-                    reload()
-                }
-            }
+            scope.launch { reload() }
         }
     }
 
@@ -272,7 +267,7 @@ class MizanVpnService : VpnService() {
     private suspend fun establishTunnel(currentGeneration: Int) {
         // Seeded here, before the first read, because the boot receiver can start this service
         // without any screen having opened (the same race the badge default taught us in 1.1.0).
-        settings.seedFirewallLists()
+        settings.seedFirewallLists(AndroidDefaultApps(this).allowList().toSet())
         val list = settings.activeFirewallList.first()
         if (currentGeneration != generation) return
         if (VpnService.prepare(this) != null) {

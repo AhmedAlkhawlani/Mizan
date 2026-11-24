@@ -1,26 +1,12 @@
 package com.maknoon.mizan.core.domain.saver
 
 /**
- * What a list means.
+ * One list the operator created: a name and the apps allowed under it.
  *
- * [BLOCK_LISTED] is the everyday reading: the apps on the list are the ones cut off.
- * [ALLOW_LISTED] is the inverse: everything is cut off except the list.
- *
- * There is no third dimension. A list applies on every network — Wi-Fi and mobile data alike —
- * because that is what "block this app" means to the operator; the connection only decides
- * whether there is anything to block at all.
- */
-enum class ListRule {
-    BLOCK_LISTED,
-    ALLOW_LISTED,
-}
-
-/**
- * One list the operator created: a name, a rule, and the apps that rule applies to.
- *
- * The operator starts with a single list called "general" and adds others as they need them —
- * "payment", "travel", "work" — naming each one and choosing its rule. Nothing here is a fixed
- * template: a list is data, and the active one is the only list being enforced.
+ * Every list is an **allow list**. The operator starts with a single list called "general" and
+ * adds others as they need them — "payment", "travel", "work" — and switching lists switches
+ * which set of apps may reach the network. That is the whole model: no per-app scope, no
+ * per-app rule, and no list that behaves the opposite way to the others.
  *
  * [name] is empty for the built-in default, whose label comes from a string resource so it
  * follows the app language.
@@ -28,7 +14,6 @@ enum class ListRule {
 data class FirewallList(
     val id: String,
     val name: String,
-    val rule: ListRule,
     val packages: Set<String>,
 ) {
     val isDefault: Boolean get() = id == DEFAULT_LIST_ID
@@ -40,14 +25,13 @@ data class FirewallList(
         fun default(): FirewallList = FirewallList(
             id = DEFAULT_LIST_ID,
             name = DEFAULT_LIST_NAME,
-            rule = ListRule.BLOCK_LISTED,
             packages = emptySet(),
         )
     }
 }
 
 /**
- * The packages the tunnel must admit for [list].
+ * The packages the tunnel must admit for [list]: everything except what the list allows.
  *
  * This is the only place that decides it, and it always answers with a **block list**, never with
  * "everything except". The tunnel keeps using `addAllowedApplication`: inverting it with
@@ -57,18 +41,13 @@ data class FirewallList(
  * tunnel at all.
  *
  * [managedPackages] is what the operator can act on — installed apps with internet access, as the
- * package manager reports them — so an uninstalled entry in the list is dropped rather than
- * carried. Mizan itself is always excluded: it needs the network for the sync, and it can never
- * be its own client.
+ * package manager reports them — so an allowed app that was uninstalled simply stops mattering.
+ * Mizan itself is always excluded: it needs the network for the sync, and it can never be its own
+ * client.
  */
 fun managedBlockedPackages(
     list: FirewallList,
     managedPackages: Collection<String>,
     selfPackage: String,
-): Set<String> = when (list.rule) {
-    ListRule.BLOCK_LISTED ->
-        list.packages.filterTo(LinkedHashSet()) { it in managedPackages && it != selfPackage }
-
-    ListRule.ALLOW_LISTED ->
-        managedPackages.filterTo(LinkedHashSet()) { it != selfPackage && it !in list.packages }
-}
+): Set<String> =
+    managedPackages.filterTo(LinkedHashSet()) { it != selfPackage && it !in list.packages }

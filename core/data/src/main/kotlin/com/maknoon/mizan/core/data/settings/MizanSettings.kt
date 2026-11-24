@@ -11,7 +11,6 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.maknoon.mizan.core.domain.cycle.BillingCycleCalculator
 import com.maknoon.mizan.core.domain.saver.FirewallList
-import com.maknoon.mizan.core.domain.saver.ListRule
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -97,7 +96,6 @@ class MizanSettings(context: Context) {
             ids.add(list.id)
             preferences[FIREWALL_LISTS] = ids
             preferences[listNameKey(list.id)] = list.name
-            preferences[listRuleKey(list.id)] = list.rule.name
             preferences[listPackagesKey(list.id)] = list.packages
         }
     }
@@ -108,9 +106,9 @@ class MizanSettings(context: Context) {
      * The id comes from the clock, not the name, so renaming a list never orphans the apps stored
      * under it.
      */
-    suspend fun createFirewallList(name: String, rule: ListRule): String {
+    suspend fun createFirewallList(name: String): String {
         val id = "list-" + System.currentTimeMillis().toString(36)
-        saveFirewallList(FirewallList(id = id, name = name.trim(), rule = rule, packages = emptySet()))
+        saveFirewallList(FirewallList(id = id, name = name.trim(), packages = emptySet()))
         return id
     }
 
@@ -125,7 +123,6 @@ class MizanSettings(context: Context) {
             ids.remove(id)
             preferences[FIREWALL_LISTS] = ids
             preferences.remove(listNameKey(id))
-            preferences.remove(listRuleKey(id))
             preferences.remove(listPackagesKey(id))
             if (preferences[ACTIVE_FIREWALL_LIST] == id) {
                 preferences[ACTIVE_FIREWALL_LIST] = FirewallList.DEFAULT_LIST_ID
@@ -134,20 +131,20 @@ class MizanSettings(context: Context) {
     }
 
     /**
-     * Writes the default list once, carrying the flat list from 1.1.x into it.
+     * Writes the default list once.
      *
-     * Idempotent, and called before the first read in both the app and the service: a device that
-     * has been blocking five apps since 1.0 must not open on an empty list.
+     * [essentials] are the apps the phone answers with — messaging, dialer, browser — and they
+     * are seeded as allowed. Two reasons: a list is an allow list now, so an empty one blocks
+     * everything including the dialer the moment protection comes on; and the 1.1.x selection was
+     * a *block* list, so carrying it across would invert it into "allow only the apps I used to
+     * block". The old list is deliberately not migrated.
      */
-    suspend fun seedFirewallLists() {
+    suspend fun seedFirewallLists(essentials: Set<String> = emptySet()) {
         store.edit { preferences ->
             if (!preferences[FIREWALL_LISTS].isNullOrEmpty()) return@edit
-            val seeded = FirewallList.default().copy(
-                packages = preferences[BLOCKED_PACKAGES] ?: emptySet(),
-            )
+            val seeded = FirewallList.default().copy(packages = essentials)
             preferences[FIREWALL_LISTS] = linkedSetOf(seeded.id)
             preferences[listNameKey(seeded.id)] = seeded.name
-            preferences[listRuleKey(seeded.id)] = seeded.rule.name
             preferences[listPackagesKey(seeded.id)] = seeded.packages
             if (preferences[ACTIVE_FIREWALL_LIST] == null) {
                 preferences[ACTIVE_FIREWALL_LIST] = seeded.id
@@ -159,13 +156,9 @@ class MizanSettings(context: Context) {
         val ids = preferences[FIREWALL_LISTS]
         if (ids.isNullOrEmpty()) return listOf(FirewallList.default())
         return ids.map { id ->
-            val rule = preferences[listRuleKey(id)]
-                ?.let { stored -> ListRule.entries.firstOrNull { it.name == stored } }
-                ?: ListRule.BLOCK_LISTED
             FirewallList(
                 id = id,
                 name = preferences[listNameKey(id)].orEmpty(),
-                rule = rule,
                 packages = preferences[listPackagesKey(id)] ?: emptySet(),
             )
         }.ifEmpty { listOf(FirewallList.default()) }
@@ -317,7 +310,6 @@ class MizanSettings(context: Context) {
         val ACTIVE_FIREWALL_LIST = stringPreferencesKey("active_firewall_list")
 
         fun listNameKey(id: String) = stringPreferencesKey("firewall_list_" + id + "_name")
-        fun listRuleKey(id: String) = stringPreferencesKey("firewall_list_" + id + "_rule")
         fun listPackagesKey(id: String) = stringSetPreferencesKey("firewall_list_" + id + "_packages")
         val STATUS_BAR_BOLD_GLYPHS = booleanPreferencesKey("status_bar_bold_glyphs")
         const val DEFAULT_CYCLE_START_DAY = BillingCycleCalculator.MIN_START_DAY

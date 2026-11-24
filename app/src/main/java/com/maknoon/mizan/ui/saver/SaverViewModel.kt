@@ -6,7 +6,6 @@ import androidx.lifecycle.viewModelScope
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.FirewallList
-import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.data.db.AppUsageDao
@@ -77,7 +76,6 @@ data class SaverUiState(
     /** The lists the operator created, and the one being enforced. */
     val lists: List<FirewallList> = emptyList(),
     val activeListId: String = FirewallList.DEFAULT_LIST_ID,
-    val rule: ListRule = ListRule.BLOCK_LISTED,
     /** The chip currently selected above the list. */
     val filter: GuardFilter = GuardFilter.ALL,
     val sort: GuardSort = GuardSort.HEAVIEST,
@@ -144,13 +142,11 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     ) { enabled, blocked, list, runtime, guard ->
         val installedNames = list.apps.mapTo(HashSet()) { it.packageName }
         val listed = blocked.filterTo(LinkedHashSet()) { it in installedNames }
-        // "Blocked" is the list itself under a block rule, and everything outside the list under
-        // an allow rule. The rows and the counters both read this one set, so the header can never
-        // disagree with the switches under it.
-        val blockedInstalled = if (guard.list.rule == ListRule.ALLOW_LISTED) {
-            installedNames.filterTo(LinkedHashSet()) { it !in listed }
-        } else {
-            listed
+        // Every list is an allow list, so "blocked" is everything the active list does not name.
+        // The rows and the counters both read this one set, so the header can never disagree with
+        // the switches under it.
+        val blockedInstalled = installedNames.filterTo(LinkedHashSet()) {
+            it !in listed && it != app.packageName
         }
         val ranked = guardRows(
             rows = list.apps.map { app ->
@@ -193,7 +189,6 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             blockedTraffic = guard.traffic,
             lists = guard.lists,
             activeListId = guard.list.id,
-            rule = guard.list.rule,
             anotherVpnActive = guard.otherVpn,
         )
     }.stateIn(
@@ -255,9 +250,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Creates a list, makes it active, and leaves the operator to fill it. */
-    fun createList(name: String, rule: ListRule) {
+    fun createList(name: String) {
         viewModelScope.launch {
-            val id = settings.createFirewallList(name, rule)
+            val id = settings.createFirewallList(name)
             settings.setActiveFirewallList(id)
             scheduleRuntimeApply()
         }

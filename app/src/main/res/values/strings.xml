@@ -120,9 +120,6 @@
     <string name="list_default_name">عام</string>
     <string name="create_list_title">قائمة جديدة</string>
     <string name="create_list_name">اسم القائمة</string>
-    <string name="create_list_rule_block">احجب المختار</string>
-    <string name="create_list_rule_block_hint">كل التطبيقات مسموحة، وما تضيفه إلى هذه القائمة محجوب.</string>
-    <string name="create_list_rule_allow">السماح للمختار فقط</string>
     <string name="create_list_rule_allow_hint">كل التطبيقات محجوبة، وما تضيفه إلى هذه القائمة مسموح.</string>
     <string name="create_list_confirm">إنشاء</string>
     <string name="create_list_done">تم</string>
@@ -139,7 +136,6 @@
     <string name="saver_apps_counts">محظور %1$d · مسموح %2$d</string>
     <string name="saver_apps_tag_blocked">محظور</string>
     <string name="saver_apps_tag_allowed">مسموح</string>
-    <string name="saver_apps_allowed_note">التطبيقات المسموحة تبقى خارج النفق وتعمل طبيعياً.</string>
     <string name="saver_need_consent">امنح موافقة VPN أولاً لتشغيل الحماية.</string>
     <string name="saver_need_apps">اختر تطبيقاً واحداً على الأقل لتشغيل الحماية.</string>
     <string name="saver_consent_refused">لم تُمنح موافقة VPN، فبقيت الحماية متوقفة. اضغط المفتاح للمحاولة مرة أخرى.</string>

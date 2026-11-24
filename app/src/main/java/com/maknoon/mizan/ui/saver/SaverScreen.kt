@@ -82,11 +82,11 @@ import com.maknoon.mizan.core.designsystem.theme.MizanPalette
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
 import com.maknoon.mizan.core.designsystem.theme.statusColors
 import com.maknoon.mizan.core.domain.format.ByteFormatter
+import com.maknoon.mizan.core.domain.format.isolateLtr
 import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.FirewallList
-import com.maknoon.mizan.core.domain.saver.ListRule
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.usage.GuardFilter
 import com.maknoon.mizan.core.domain.usage.GuardSort
@@ -287,7 +287,7 @@ internal fun SaverContent(
     onBlockAllExcept: (Set<String>) -> Unit = {},
     onListMembershipChange: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onActiveListChange: (String) -> Unit = {},
-    onCreateList: (String, ListRule) -> Unit = { _, _ -> },
+    onCreateList: (String) -> Unit = {},
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var managingApp by rememberSaveable { mutableStateOf<String?>(null) }
@@ -326,9 +326,9 @@ internal fun SaverContent(
     if (showCreate) {
         CreateListDialog(
             onDismiss = { showCreate = false },
-            onCreate = { name, rule ->
+            onCreate = { name ->
                 showCreate = false
-                onCreateList(name, rule)
+                onCreateList(name)
             },
         )
     }
@@ -380,7 +380,6 @@ internal fun SaverContent(
                     AppsHeader(
                         blockedCount = uiState.blockedCount,
                         allowedCount = uiState.allowedCount,
-                        rule = uiState.rule,
                     )
                 }
                 item {
@@ -436,7 +435,6 @@ internal fun SaverContent(
                     AppRow(
                         app = app,
                         blocked = app.packageName in uiState.blockedPackages,
-                        allowListed = uiState.rule == ListRule.ALLOW_LISTED,
                         selectionMode = selectionMode,
                         selected = app.packageName in selection,
                         onBlockedChange = onAppBlockedChange,
@@ -786,36 +784,21 @@ private fun NetworkCard(
             }
 
             else -> {
-                NetworkChip(
-                    text = stringResource(
-                        if (network.metered) {
-                            R.string.saver_network_metered
-                        } else {
-                            R.string.saver_network_unmetered
-                        },
-                    ),
-                    color = if (network.metered) {
-                        MaterialTheme.statusColors.warning
-                    } else {
-                        MaterialTheme.colorScheme.primary
-                    },
-                )
-                // The tunnel is up on any connection inside the list's scope, so the current
-                // transport decides the outcome, not the platform's metered flag.
-                val blockingHere = network.connected
+                // No metered chip: the list applies whatever the connection is metered or not,
+                // so showing "metered" beside a firewall that ignores it only invites the
+                // question it used to answer.
                 val behavior = when {
                     !uiState.enabled -> R.string.saver_behavior_off
-                    !blockingHere -> R.string.saver_behavior_out_of_scope
                     else -> R.string.saver_behavior_in_scope
                 }
                 BehaviorLine(
                     text = stringResource(behavior),
-                    color = when {
-                        !uiState.enabled -> MaterialTheme.colorScheme.onSurfaceVariant
-                        !blockingHere -> MaterialTheme.colorScheme.primary
-                        // Blocking is the state the operator asked for, so it is not a warning:
-                        // amber here read as "something is wrong" while the guard was working.
-                        else -> MaterialTheme.statusColors.guard
+                    // Blocking is the state the operator asked for, so it is not a warning:
+                    // amber here read as "something is wrong" while the guard was working.
+                    color = if (uiState.enabled) {
+                        MaterialTheme.statusColors.guard
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
                 network.profile?.let { profile ->
@@ -1044,7 +1027,6 @@ private fun TrafficRowItem(row: TrafficRow, modifier: Modifier = Modifier) {
 private fun AppsHeader(
     blockedCount: Int,
     allowedCount: Int,
-    rule: ListRule,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -1076,9 +1058,8 @@ private fun AppsHeader(
         Text(
             text = stringResource(
                 when {
-                    rule == ListRule.ALLOW_LISTED -> R.string.saver_apps_allow_note
                     blockedCount == 0 -> R.string.saver_apps_empty
-                    else -> R.string.saver_apps_allowed_note
+                    else -> R.string.saver_apps_allow_note
                 },
             ),
             style = MaterialTheme.typography.bodySmall,
@@ -1092,7 +1073,6 @@ private fun AppsHeader(
 private fun AppRow(
     app: SaverApp,
     blocked: Boolean,
-    allowListed: Boolean,
     selectionMode: Boolean,
     selected: Boolean,
     onBlockedChange: (String, Boolean) -> Unit,
@@ -1158,12 +1138,12 @@ private fun AppRow(
         }
         // Same figure as the picker: the row sits where it does because of it.
         Text(
-            text = app.bytesToday?.let { ByteFormatter.data(it) }
+            text = app.bytesToday?.let { isolateLtr(ByteFormatter.data(it)) }
                 ?: stringResource(R.string.saver_app_bytes_unknown),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        StatusTag(blocked = blocked, allowListed = allowListed)
+        StatusTag(blocked = blocked)
         if (!selectionMode) {
             // The second direction: pick which of your lists this app belongs to.
             Text(
@@ -1183,15 +1163,14 @@ private fun AppRow(
 @Composable
 private fun StatusTag(
     blocked: Boolean,
-    allowListed: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // In an allow mode "allowed" is the exceptional, protected state, so it earns the guard
-    // colour; in a block mode it is the default and stays muted.
-    val color = when {
-        blocked -> MaterialTheme.colorScheme.error
-        allowListed -> MaterialTheme.statusColors.guard
-        else -> MaterialTheme.colorScheme.onSurfaceVariant
+    // "Allowed" is the exceptional state now: it is what the operator deliberately named, so it
+    // earns the guard colour. Blocked stays red.
+    val color = if (blocked) {
+        MaterialTheme.colorScheme.error
+    } else {
+        MaterialTheme.statusColors.guard
     }
     Text(
         text = stringResource(
@@ -1465,7 +1444,7 @@ private fun AppPickerRow(
         }
         // Today's figure is why the row sits where it does, so it is shown rather than implied.
         Text(
-            text = app.bytesToday?.let { ByteFormatter.data(it) }
+            text = app.bytesToday?.let { isolateLtr(ByteFormatter.data(it)) }
                 ?: stringResource(R.string.saver_app_bytes_unknown),
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -1518,10 +1497,9 @@ private fun ExplanationCard(
 @Composable
 private fun CreateListDialog(
     onDismiss: () -> Unit,
-    onCreate: (String, ListRule) -> Unit,
+    onCreate: (String) -> Unit,
 ) {
     var name by rememberSaveable { mutableStateOf("") }
-    var rule by rememberSaveable { mutableStateOf(ListRule.BLOCK_LISTED) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1535,23 +1513,18 @@ private fun CreateListDialog(
                     singleLine = true,
                     label = { Text(text = stringResource(R.string.create_list_name)) },
                 )
-                RuleOption(
-                    selected = rule == ListRule.BLOCK_LISTED,
-                    title = stringResource(R.string.create_list_rule_block),
-                    body = stringResource(R.string.create_list_rule_block_hint),
-                    onSelect = { rule = ListRule.BLOCK_LISTED },
-                )
-                RuleOption(
-                    selected = rule == ListRule.ALLOW_LISTED,
-                    title = stringResource(R.string.create_list_rule_allow),
-                    body = stringResource(R.string.create_list_rule_allow_hint),
-                    onSelect = { rule = ListRule.ALLOW_LISTED },
+                // Said once, plainly: a new list starts empty, and an empty allow list blocks
+                // every app on the phone. That is the strongest setting, not the weakest.
+                Text(
+                    text = stringResource(R.string.create_list_rule_allow_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
         },
         confirmButton = {
             TextButton(
-                onClick = { onCreate(name, rule) },
+                onClick = { onCreate(name) },
                 enabled = name.isNotBlank(),
             ) {
                 Text(text = stringResource(R.string.create_list_confirm))

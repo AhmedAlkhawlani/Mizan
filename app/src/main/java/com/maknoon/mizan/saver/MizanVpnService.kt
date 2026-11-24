@@ -31,6 +31,7 @@ import com.maknoon.mizan.app.AppLanguage
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
 import com.maknoon.mizan.core.data.network.NetworkProfilesRepository
 import com.maknoon.mizan.core.data.settings.MizanSettings
+import com.maknoon.mizan.core.domain.saver.initialAllowList
 import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
@@ -267,7 +268,15 @@ class MizanVpnService : VpnService() {
     private suspend fun establishTunnel(currentGeneration: Int) {
         // Seeded here, before the first read, because the boot receiver can start this service
         // without any screen having opened (the same race the badge default taught us in 1.1.0).
-        settings.seedFirewallLists(AndroidDefaultApps(this).allowList().toSet())
+        settings.seedFirewallLists(
+                    initialAllowList(
+                        legacyBlocked = settings.legacyBlockedPackages(),
+                        managedPackages = AndroidInstalledAppsSource(this)
+                            .appsWithInternetAccess()
+                            .map { it.packageName },
+                        essentials = AndroidDefaultApps(this).allowList(),
+                    ),
+                )
         val list = settings.activeFirewallList.first()
         if (currentGeneration != generation) return
         if (VpnService.prepare(this) != null) {

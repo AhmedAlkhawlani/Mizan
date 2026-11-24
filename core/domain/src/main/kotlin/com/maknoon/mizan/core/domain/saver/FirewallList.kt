@@ -51,3 +51,26 @@ fun managedBlockedPackages(
     selfPackage: String,
 ): Set<String> =
     managedPackages.filterTo(LinkedHashSet()) { it != selfPackage && it !in list.packages }
+
+/**
+ * What the default list starts with, on an upgrade and on a fresh install.
+ *
+ * The two cases are opposites, which is why this cannot be a constant:
+ *
+ * - **Upgrade from 1.x**: the stored list was a *block* list. Carrying it across as-is would turn
+ *   "block these 270 apps" into "allow these 270 apps" — the exact opposite firewall. The old
+ *   intent is preserved by allowing everything it used to leave alone: managed − blocked.
+ * - **Fresh install**: there is no intent to preserve, so the phone's own messaging app, dialer
+ *   and browser are allowed. Only the ones that actually hold internet permission are kept: a
+ *   dialer without it never enters the tunnel, so listing it would inflate the count with an app
+ *   the firewall can never act on.
+ */
+fun initialAllowList(
+    legacyBlocked: Set<String>,
+    managedPackages: Collection<String>,
+    essentials: Collection<String>,
+): Set<String> = if (legacyBlocked.isNotEmpty()) {
+    managedPackages.filterTo(LinkedHashSet()) { it !in legacyBlocked }
+} else {
+    essentials.filterTo(LinkedHashSet()) { it in managedPackages }
+}

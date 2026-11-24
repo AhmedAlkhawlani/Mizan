@@ -229,6 +229,8 @@ fun SaverScreen(
         onListMembershipChange = viewModel::setListMembership,
         onActiveListChange = viewModel::setActiveList,
         onCreateList = viewModel::createList,
+        onRenameList = viewModel::renameList,
+        onDeleteList = viewModel::deleteList,
         modifier = modifier,
     )
 
@@ -288,8 +290,12 @@ internal fun SaverContent(
     onListMembershipChange: (String, String, Boolean) -> Unit = { _, _, _ -> },
     onActiveListChange: (String) -> Unit = {},
     onCreateList: (String) -> Unit = {},
+    onRenameList: (String, String) -> Unit = { _, _ -> },
+    onDeleteList: (String) -> Unit = {},
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
+    var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
+    var deletingId by rememberSaveable { mutableStateOf<String?>(null) }
     var managingApp by rememberSaveable { mutableStateOf<String?>(null) }
     var query by rememberSaveable { mutableStateOf("") }
     var selection by rememberSaveable(
@@ -321,6 +327,51 @@ internal fun SaverContent(
             onToggle = { list, member -> onListMembershipChange(list.id, packageName, member) },
             onDismiss = { managingApp = null },
         )
+    }
+
+    renamingId?.let { id ->
+        val list = uiState.lists.firstOrNull { it.id == id }
+        if (list != null) {
+            RenameListDialog(
+                current = list.label(),
+                onDismiss = { renamingId = null },
+                onRename = { name ->
+                    renamingId = null
+                    onRenameList(id, name)
+                },
+            )
+        }
+    }
+
+    deletingId?.let { id ->
+        val list = uiState.lists.firstOrNull { it.id == id }
+        if (list != null) {
+            AlertDialog(
+                onDismissRequest = { deletingId = null },
+                title = { Text(text = stringResource(R.string.list_delete_title)) },
+                text = {
+                    Text(text = stringResource(R.string.list_delete_body, list.label()))
+                },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            deletingId = null
+                            onDeleteList(id)
+                        },
+                    ) {
+                        Text(
+                            text = stringResource(R.string.list_delete_confirm),
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                },
+                dismissButton = {
+                    TextButton(onClick = { deletingId = null }) {
+                        Text(text = stringResource(R.string.saver_selection_cancel))
+                    }
+                },
+            )
+        }
     }
 
     if (showCreate) {
@@ -357,6 +408,25 @@ internal fun SaverContent(
                     onSelect = onActiveListChange,
                     onCreate = { showCreate = true },
                 )
+                // Rename and delete belong to the list you are looking at, and only when it is
+                // one you made: the default is the guard's home and cannot be removed.
+                val active = uiState.lists.firstOrNull { it.id == uiState.activeListId }
+                if (active != null && !active.isDefault) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.End,
+                    ) {
+                        TextButton(onClick = { renamingId = active.id }) {
+                            Text(text = stringResource(R.string.list_rename))
+                        }
+                        TextButton(onClick = { deletingId = active.id }) {
+                            Text(
+                                text = stringResource(R.string.list_delete),
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
             }
             item {
                 ConsentCard(
@@ -1578,6 +1648,38 @@ private fun AppListsDialog(
         confirmButton = {
             TextButton(onClick = onDismiss) {
                 Text(text = stringResource(R.string.create_list_done))
+            }
+        },
+    )
+}
+
+@Composable
+private fun RenameListDialog(
+    current: String,
+    onDismiss: () -> Unit,
+    onRename: (String) -> Unit,
+) {
+    var name by rememberSaveable { mutableStateOf(current) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(text = stringResource(R.string.list_rename_title)) },
+        text = {
+            OutlinedTextField(
+                value = name,
+                onValueChange = { name = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                label = { Text(text = stringResource(R.string.create_list_name)) },
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onRename(name) }, enabled = name.isNotBlank()) {
+                Text(text = stringResource(R.string.list_rename_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(text = stringResource(R.string.saver_selection_cancel))
             }
         },
     )

@@ -106,8 +106,6 @@
     <string name="saver_network_title">الشبكة الحالية</string>
     <string name="saver_network_reading">جارٍ قراءة الشبكة…</string>
     <string name="saver_network_disconnected">غير متصل</string>
-    <string name="saver_network_metered">شبكة محدودة</string>
-    <string name="saver_network_unmetered">شبكة غير محدودة</string>
     <string name="saver_network_roaming">تجوال</string>
     <string name="saver_profile_label">ملف التعريف: %1$s</string>
     <string name="saver_transport_wifi">Wi‑Fi</string>
@@ -123,8 +121,14 @@
     <string name="create_list_rule_allow_hint">كل التطبيقات محجوبة، وما تضيفه إلى هذه القائمة مسموح.</string>
     <string name="create_list_confirm">إنشاء</string>
     <string name="create_list_done">تم</string>
+    <string name="list_rename">إعادة تسمية</string>
+    <string name="list_delete">حذف</string>
+    <string name="list_rename_title">إعادة تسمية القائمة</string>
+    <string name="list_rename_confirm">حفظ</string>
+    <string name="list_delete_title">حذف القائمة؟</string>
+    <string name="list_delete_body">ستُحذف «%1$s» وكل ما فيها. لا يمكن التراجع.</string>
+    <string name="list_delete_confirm">حذف</string>
     <string name="saver_behavior_in_scope">التطبيقات المحظورة لا تستطيع الوصول إلى الشبكة الآن.</string>
-    <string name="saver_behavior_out_of_scope">الشبكة الحالية خارج نطاق الحجب — التطبيقات المحظورة مسموحة الآن.</string>
     <string name="saver_behavior_disconnected">لا اتصال — لا شيء يُحجب.</string>
     <string name="saver_traffic_title">المحاولات المحجوبة</string>
     <string name="saver_traffic_empty">لم تُحجب أي حزمة بعد. ستظهر هنا محاولات التطبيقات المحظورة.</string>

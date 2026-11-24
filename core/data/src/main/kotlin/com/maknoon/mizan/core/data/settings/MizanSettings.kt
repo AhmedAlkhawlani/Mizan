@@ -131,18 +131,24 @@ class MizanSettings(context: Context) {
     }
 
     /**
-     * Writes the default list once.
+     * The block list from 1.x, if this device ever had one.
      *
-     * [essentials] are the apps the phone answers with — messaging, dialer, browser — and they
-     * are seeded as allowed. Two reasons: a list is an allow list now, so an empty one blocks
-     * everything including the dialer the moment protection comes on; and the 1.1.x selection was
-     * a *block* list, so carrying it across would invert it into "allow only the apps I used to
-     * block". The old list is deliberately not migrated.
+     * Only read once, by the seeding step: it is what makes an upgrade keep its intent instead of
+     * starting from the essentials.
      */
-    suspend fun seedFirewallLists(essentials: Set<String> = emptySet()) {
+    suspend fun legacyBlockedPackages(): Set<String> =
+        store.data.first()[BLOCKED_PACKAGES] ?: emptySet()
+
+    /**
+     * Writes the default list once, from an already-decided allow set.
+     *
+     * The decision belongs to [com.maknoon.mizan.core.domain.saver.initialAllowList] because it
+     * needs both the old block list and the managed apps; this only stores the answer.
+     */
+    suspend fun seedFirewallLists(allowed: Set<String> = emptySet()) {
         store.edit { preferences ->
             if (!preferences[FIREWALL_LISTS].isNullOrEmpty()) return@edit
-            val seeded = FirewallList.default().copy(packages = essentials)
+            val seeded = FirewallList.default().copy(packages = allowed)
             preferences[FIREWALL_LISTS] = linkedSetOf(seeded.id)
             preferences[listNameKey(seeded.id)] = seeded.name
             preferences[listPackagesKey(seeded.id)] = seeded.packages
@@ -184,12 +190,19 @@ class MizanSettings(context: Context) {
         saveFirewallList(list.copy(packages = normalized))
     }
 
-    /** The active list as one value; the service reads this to decide what to admit. */
+    /**
+     * The active list as one value; the service reads this to decide what to admit.
+     *
+     * The fallback keeps the requested id instead of returning the default list: the id and the
+     * list set are two flows, and a frame where the id has moved but the set has not yet arrived
+     * would otherwise make the screen highlight "general" while the tunnel was already enforcing
+     * the new, empty list. Keeping the id means the highlight follows the truth.
+     */
     val activeFirewallList: Flow<FirewallList> = combine(
         activeFirewallListId,
         firewallLists,
     ) { id, lists ->
-        lists.firstOrNull { it.id == id } ?: FirewallList.default()
+        lists.firstOrNull { it.id == id } ?: FirewallList(id = id, name = "", packages = emptySet())
     }.distinctUntilChanged()
 
     /**

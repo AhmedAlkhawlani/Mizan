@@ -258,6 +258,27 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Renames a list in place; the id never changes, so its apps stay with it. */
+    fun renameList(id: String, name: String) {
+        viewModelScope.launch {
+            val list = settings.firewallLists.first().firstOrNull { it.id == id } ?: return@launch
+            val trimmed = name.trim()
+            if (trimmed.isEmpty() || trimmed == list.name) return@launch
+            settings.saveFirewallList(list.copy(name = trimmed))
+        }
+    }
+
+    /**
+     * Deletes a list. Deleting the active one falls back to the default inside the store, so the
+     * guard is never left with no list to enforce.
+     */
+    fun deleteList(id: String) {
+        viewModelScope.launch {
+            settings.deleteFirewallList(id)
+            scheduleRuntimeApply()
+        }
+    }
+
     /**
      * Adds or removes one app in a specific list — the second direction of control.
      *
@@ -314,10 +335,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             // on exactly when the operator asked for the most.
             val effective = managedBlockedPackages(list, installedNames, app.packageName)
             if (effective.isEmpty()) return@launch
-            // Persist first so the switch stays on while the tunnel is being established.
-            settings.setBlockedPackages(
-                settings.blockedPackages.first().filterTo(LinkedHashSet()) { it in installedNames },
-            )
+            // The stored list is not rewritten here: it is the operator's allow list, and
+            // dropping entries for apps that happen to be uninstalled (or have no internet
+            // permission) would silently edit a decision they made. The tunnel filters by what is
+            // managed when it computes the block set.
             settings.setDataSaverEnabled(true)
             // The operator has just agreed to take the slot (the screen asks first when another
             // VPN is up), so the stale conflict must not colour the status while we connect.
@@ -332,8 +353,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             writeMutex.withLock {
                 val installedNames = listState.value.apps.mapTo(HashSet()) { it.packageName }
                 if (packageName !in installedNames) return@withLock
+                // The stored set is the allow list, so "block this app" means "stop allowing it".
                 val current = settings.blockedPackages.first()
-                val next = if (blocked) current + packageName else current - packageName
+                val next = if (blocked) current - packageName else current + packageName
                 // Dropping names that are no longer installed keeps the stored list runnable.
                 settings.setBlockedPackages(
                     next.filterTo(LinkedHashSet()) { it in installedNames },
@@ -350,22 +372,24 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
      * and "undo" restores the list as it was before the operator touched it.
      */
     fun blockSelected(packages: Set<String>) {
-        rewriteList { current, installed -> (current + packages).filterTo(LinkedHashSet()) { it in installed } }
-    }
-
-    fun allowSelected(packages: Set<String>) {
         rewriteList { current, installed ->
             (current - packages).filterTo(LinkedHashSet()) { it in installed }
         }
     }
 
+    fun allowSelected(packages: Set<String>) {
+        rewriteList { current, installed ->
+            (current + packages).filterTo(LinkedHashSet()) { it in installed }
+        }
+    }
+
     /**
-     * The list becomes every installed app except [kept] — the safe bulk action, because it
-     * cannot be reached by a stray tap on "select all" followed by "block".
+     * The list becomes exactly [kept]: "block everything except the selected". The safe bulk
+     * action, because the selected few are the ones that survive.
      */
     fun blockAllExcept(kept: Set<String>) {
         rewriteList { _, installed ->
-            installed.filterTo(LinkedHashSet()) { it !in kept }
+            kept.filterTo(LinkedHashSet()) { it in installed }
         }
     }
 
@@ -393,10 +417,12 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
                 settings.setBlockedPackages(next)
                 listState.update {
                     it.copy(
+                        // The stored set is the allow list: leaving it means blocking, joining
+                        // it means unblocking, so the counts are the other way round.
                         undo = UndoState(
                             previous = current,
-                            added = (next - current).size,
-                            removed = (current - next).size,
+                            added = (current - next).size,
+                            removed = (next - current).size,
                         ),
                     )
                 }

@@ -35,3 +35,44 @@ fun BlockedTrafficSnapshot.count(packageName: String?, bytes: Int): BlockedTraff
         copy(perPackage = perPackage + (packageName to updated))
     }
 }
+
+/**
+ * The same counting as [count], without the copy.
+ *
+ * The tunnel reads thousands of packets a second, and [count] rebuilds the whole map for each one:
+ * with a few hundred blocked apps that is O(apps) allocation per packet, which measured as a third
+ * of a CPU core and a hundred thousand page faults a minute on a real device while the phone was
+ * offline and every blocked app was retrying. This keeps the tally mutable and hands out an
+ * immutable [snapshot] only when the screen or the notification asks for one.
+ */
+class BlockedTrafficAccumulator {
+
+    /** Mutable on purpose: a data-class `plus` per packet is two allocations on the hot path. */
+    private class Tally {
+        var packets: Long = 0
+        var bytes: Long = 0
+    }
+
+    private val perPackage = HashMap<String, Tally>()
+    private val unknown = Tally()
+
+    /** [bytes] is the whole IP packet, headers included, exactly as [count] would add it. */
+    fun add(packageName: String?, bytes: Int) {
+        val tally = if (packageName == null) unknown else perPackage.getOrPut(packageName) { Tally() }
+        tally.packets++
+        tally.bytes += bytes.toLong()
+    }
+
+    fun snapshot(): BlockedTrafficSnapshot = BlockedTrafficSnapshot(
+        perPackage = perPackage.mapValues { (_, tally) ->
+            TrafficCount(packets = tally.packets, bytes = tally.bytes)
+        },
+        unknown = TrafficCount(packets = unknown.packets, bytes = unknown.bytes),
+    )
+
+    fun reset() {
+        perPackage.clear()
+        unknown.packets = 0
+        unknown.bytes = 0
+    }
+}

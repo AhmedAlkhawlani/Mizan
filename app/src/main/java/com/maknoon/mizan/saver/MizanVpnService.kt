@@ -17,6 +17,7 @@ import android.os.ParcelFileDescriptor
 import android.os.Process
 import android.os.SystemClock
 import android.util.Log
+import android.util.SparseArray
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
@@ -30,7 +31,10 @@ import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.saver.ParsedIpPacket
 import com.maknoon.mizan.core.domain.saver.count
-import com.maknoon.mizan.core.domain.saver.parseIpPacket
+import com.maknoon.mizan.core.domain.saver.BlockedTrafficAccumulator
+import com.maknoon.mizan.core.domain.saver.FlowOwnerCache
+import com.maknoon.mizan.core.domain.saver.IpPacketFields
+import com.maknoon.mizan.core.domain.saver.parseIpPacketInto
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
 import com.maknoon.mizan.core.domain.saver.shouldBlockTraffic
 import com.maknoon.mizan.core.domain.usage.InstalledApp
@@ -126,6 +130,18 @@ class MizanVpnService : VpnService() {
     @Volatile
     private var generation = 0
 
+    /** Owner lookups already spent in the current second, and when that second started. */
+    @Volatile
+    private var lookupWindowStart = 0L
+
+    @Volatile
+    private var lookupsLeft = 0
+
+    private fun resetLookupBudget(now: Long) {
+        lookupWindowStart = now
+        lookupsLeft = OWNER_LOOKUPS_PER_SECOND
+    }
+
     /** The last metered decision, so a network callback rebuilds only when it flips. */
     @Volatile
     private var blocking = false
@@ -134,12 +150,17 @@ class MizanVpnService : VpnService() {
      * The blocked attempts counted for this service session. It survives a selection change
      * (reload), which rebuilds the tunnel but not the counter; only a fresh service resets it.
      */
+    private val trafficAccumulator = BlockedTrafficAccumulator()
+
+    /** What the screen reads; rebuilt only on the publish tick, never per packet. */
+    @Volatile
     private var trafficSnapshot = BlockedTrafficSnapshot()
 
     override fun onCreate() {
         super.onCreate()
         SaverNotifications.createChannel(this, notificationManager)
         SaverStateHolder.publish(SaverState(serviceRunning = true))
+        trafficAccumulator.reset()
         trafficSnapshot = BlockedTrafficSnapshot()
         SaverTrafficHolder.reset()
         startForegroundNotification(
@@ -334,20 +355,38 @@ class MizanVpnService : VpnService() {
      * .getConnectionOwnerUid]; the snapshot is published at most every [PUBLISH_INTERVAL_MILLIS]
      * so the Guard screen does not get a StateFlow write per packet.
      */
-    private fun startReading(established: ParcelFileDescriptor, attribution: Map<Int, String?>) {
+    private fun startReading(
+        established: ParcelFileDescriptor,
+        attribution: SparseArray<String?>,
+    ) {
         readJob?.cancel()
         readJob = scope.launch {
             val packets = ByteArray(MAX_PACKET_SIZE)
             val input = FileInputStream(established.fileDescriptor)
-            val flowCache = LinkedHashMap<String, Int>(FLOW_CACHE_CAPACITY, 0.75f, true)
+            val fields = IpPacketFields()
+            val owners = FlowOwnerCache(FLOW_CACHE_MAX)
             var lastPublish = SystemClock.elapsedRealtime()
+            resetLookupBudget(lastPublish)
             try {
                 while (isActive) {
                     val length = input.read(packets)
                     if (length < 0) break
-                    trafficSnapshot = countPacket(trafficSnapshot, packets, length, attribution, flowCache)
                     val now = SystemClock.elapsedRealtime()
+                    if (parseIpPacketInto(packets, length, fields)) {
+                        val owner = if (fields.sourcePort < 0) {
+                            0
+                        } else {
+                            resolveOwner(packets, fields, owners, now)
+                        }
+                        trafficAccumulator.add(
+                            if (owner > 0) attribution.get(owner) else null,
+                            fields.byteCount,
+                        )
+                    } else {
+                        trafficAccumulator.add(null, length)
+                    }
                     if (now - lastPublish >= PUBLISH_INTERVAL_MILLIS) {
+                        trafficSnapshot = trafficAccumulator.snapshot()
                         SaverTrafficHolder.publish(trafficSnapshot)
                         lastPublish = now
                     }
@@ -355,6 +394,7 @@ class MizanVpnService : VpnService() {
             } catch (e: IOException) {
                 // Closing the descriptor is how a stop or reload unblocks this read.
             } finally {
+                trafficSnapshot = trafficAccumulator.snapshot()
                 SaverTrafficHolder.publish(trafficSnapshot)
                 Log.i(TAG, "blocked: packets=${trafficSnapshot.totalPackets} " +
                     "bytes=${trafficSnapshot.totalBytes} " +
@@ -371,55 +411,88 @@ class MizanVpnService : VpnService() {
     private fun buildUidAttribution(
         installed: List<InstalledApp>,
         admitted: List<String>,
-    ): Map<Int, String?> {
+    ): SparseArray<String?> {
         val admittedSet = admitted.toHashSet()
-        val uidToPackage = HashMap<Int, String>()
+        val uidToPackage = SparseArray<String>()
         val uidCount = HashMap<Int, Int>()
         for (app in installed) {
             uidCount[app.uid] = (uidCount[app.uid] ?: 0) + 1
-            if (app.packageName in admittedSet) uidToPackage[app.uid] = app.packageName
+            if (app.packageName in admittedSet) uidToPackage.put(app.uid, app.packageName)
         }
-        return uidToPackage.mapValues { (uid, packageName) ->
-            if (uidCount[uid] == 1) packageName else null
+        // SparseArray rather than Map: the read loop looks this up once per packet, and a Map<Int, …>
+        // would box a fresh Integer every time.
+        return SparseArray<String?>(uidToPackage.size()).apply {
+            for (i in 0 until uidToPackage.size()) {
+                val uid = uidToPackage.keyAt(i)
+                put(uid, if (uidCount[uid] == 1) uidToPackage.valueAt(i) else null)
+            }
         }
     }
 
-    private fun countPacket(
-        snapshot: BlockedTrafficSnapshot,
+    /**
+     * The owning uid for this packet, or 0 when it is unknown.
+     *
+     * [allowed] is the per-second budget for the platform call: every blocked app retrying while
+     * the phone is offline opens a new source port, so each packet is a cache miss and each miss
+     * is a binder round-trip to system_server. Attribution is a display detail; a phone that
+     * answers is not. Past the budget the packet is counted as unknown instead of guessed.
+     */
+    private fun resolveOwner(
         bytes: ByteArray,
-        length: Int,
-        attribution: Map<Int, String?>,
-        flowCache: LinkedHashMap<String, Int>,
-    ): BlockedTrafficSnapshot {
-        val packet = parseIpPacket(bytes, length)
-            ?: return snapshot.count(null, length)
-        val packageName = if (packet.sourcePort >= 0) {
-            attribution[ownerUid(packet, flowCache)]
-        } else {
-            null
-        }
-        return snapshot.count(packageName, packet.byteCount)
-    }
-
-    private fun ownerUid(packet: ParsedIpPacket, flowCache: LinkedHashMap<String, Int>): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return Process.INVALID_UID
-        val key = flowKey(packet)
-        flowCache[key]?.let { return it }
+        fields: IpPacketFields,
+        owners: FlowOwnerCache,
+        now: Long,
+    ): Int {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
+        val key = flowKey(bytes, fields)
+        val cached = owners.get(key)
+        if (cached != 0) return cached
+        if (now - lookupWindowStart >= 1_000L) resetLookupBudget(now)
+        if (lookupsLeft <= 0) return 0
+        lookupsLeft--
         val uid = runCatching {
             connectivityManager.getConnectionOwnerUid(
-                packet.protocol,
-                InetSocketAddress(InetAddress.getByAddress(packet.sourceAddress), packet.sourcePort),
+                fields.protocol,
                 InetSocketAddress(
-                    InetAddress.getByAddress(packet.destinationAddress),
-                    packet.destinationPort,
+                    InetAddress.getByAddress(
+                        bytes.copyOfRange(
+                            fields.sourceOffset,
+                            fields.sourceOffset + fields.addressLength,
+                        ),
+                    ),
+                    fields.sourcePort,
+                ),
+                InetSocketAddress(
+                    InetAddress.getByAddress(
+                        bytes.copyOfRange(
+                            fields.destinationOffset,
+                            fields.destinationOffset + fields.addressLength,
+                        ),
+                    ),
+                    fields.destinationPort,
                 ),
             )
         }.getOrDefault(Process.INVALID_UID)
-        if (uid != Process.INVALID_UID) {
-            if (flowCache.size >= FLOW_CACHE_MAX) flowCache.clear()
-            flowCache[key] = uid
-        }
+        if (uid == Process.INVALID_UID || uid == 0) return 0
+        owners.put(key, uid)
         return uid
+    }
+
+    /**
+     * A 64-bit fingerprint of the five-tuple, built without allocating an address or a string:
+     * the loop that calls this runs thousands of times a second.
+     */
+    private fun flowKey(bytes: ByteArray, fields: IpPacketFields): Long {
+        var hash = FNV_OFFSET
+        hash = (hash xor fields.protocol.toLong()) * FNV_PRIME
+        for (i in 0 until fields.addressLength) {
+            hash = (hash xor bytes[fields.sourceOffset + i].toLong()) * FNV_PRIME
+        }
+        hash = (hash xor fields.sourcePort.toLong()) * FNV_PRIME
+        for (i in 0 until fields.addressLength) {
+            hash = (hash xor bytes[fields.destinationOffset + i].toLong()) * FNV_PRIME
+        }
+        return (hash xor fields.destinationPort.toLong()) * FNV_PRIME
     }
 
     private fun flowKey(packet: ParsedIpPacket): String {
@@ -480,8 +553,12 @@ class MizanVpnService : VpnService() {
         const val VPN_IPV6_DNS = "fd00:6d69:7a61:6e::2"
         const val MAX_PACKET_SIZE = 65_535
         const val PUBLISH_INTERVAL_MILLIS = 500L
-        const val FLOW_CACHE_CAPACITY = 256
         const val FLOW_CACHE_MAX = 4_096
+
+        /** Owner lookups allowed per second; beyond this a packet counts as unknown. */
+        const val OWNER_LOOKUPS_PER_SECOND = 400
+        const val FNV_OFFSET = -0x340d631b7bdddcdbL
+        const val FNV_PRIME = 0x100000001b3L
         const val OPEN_REQUEST_CODE = 20
         const val STOP_REQUEST_CODE = 21
         const val TAG = "MizanVpn"

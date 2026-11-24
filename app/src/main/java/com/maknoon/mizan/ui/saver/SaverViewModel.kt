@@ -6,6 +6,8 @@ import androidx.lifecycle.viewModelScope
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockScope
+import com.maknoon.mizan.core.domain.saver.FirewallMode
+import com.maknoon.mizan.core.domain.saver.FirewallPolicy
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.data.db.AppUsageDao
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
@@ -72,8 +74,12 @@ data class SaverUiState(
     val pause: SaverPause = SaverPause.NONE,
     val network: ResolvedNetwork? = null,
     val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
-    /** Which connections the whole list is blocked on; every network by default (MizanSettings). */
+    /** Which connections the whole list is blocked on; it belongs to the active mode. */
     val blockScope: BlockScope = BlockScope.ALL,
+    /** The modes the switcher offers, and the one in force. */
+    val modes: List<FirewallMode> = emptyList(),
+    val activeModeId: String = FirewallMode.GENERAL,
+    val policy: FirewallPolicy = FirewallPolicy.BLOCK_LISTED,
     /** The chip currently selected above the list. */
     val filter: GuardFilter = GuardFilter.ALL,
     val sort: GuardSort = GuardSort.HEAVIEST,
@@ -116,7 +122,8 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
     private data class GuardContext(
         val network: ResolvedNetwork?,
         val traffic: BlockedTrafficSnapshot,
-        val scope: BlockScope,
+        val mode: FirewallMode,
+        val modes: List<FirewallMode>,
         val otherVpn: Boolean,
     )
 
@@ -124,9 +131,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         ResolvedNetworkHolder.state,
         SaverTrafficHolder.snapshot,
         settings.activeFirewallMode,
+        settings.firewallModes,
         otherVpnActive,
-    ) { resolved, traffic, mode, otherVpn ->
-        GuardContext(resolved, traffic, mode.scope, otherVpn)
+    ) { resolved, traffic, mode, modes, otherVpn ->
+        GuardContext(resolved, traffic, mode, modes, otherVpn)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -137,7 +145,15 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         guardContext,
     ) { enabled, blocked, list, runtime, guard ->
         val installedNames = list.apps.mapTo(HashSet()) { it.packageName }
-        val blockedInstalled = blocked.filterTo(LinkedHashSet()) { it in installedNames }
+        val listed = blocked.filterTo(LinkedHashSet()) { it in installedNames }
+        // "Blocked" is the list itself in a block mode, and everything outside the list in an
+        // allow mode. The rows and the counters both read this one set, so the header can never
+        // disagree with the switches under it.
+        val blockedInstalled = if (guard.mode.policy == FirewallPolicy.ALLOW_LISTED) {
+            installedNames.filterTo(LinkedHashSet()) { it !in listed }
+        } else {
+            listed
+        }
         val ranked = guardRows(
             rows = list.apps.map { app ->
                 GuardRow(
@@ -177,7 +193,10 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             pause = runtime.pause,
             network = guard.network,
             blockedTraffic = guard.traffic,
-            blockScope = guard.scope,
+            blockScope = guard.mode.scope,
+            modes = guard.modes,
+            activeModeId = guard.mode.id,
+            policy = guard.mode.policy,
             anotherVpnActive = guard.otherVpn,
         )
     }.stateIn(
@@ -228,6 +247,14 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
                 .associate { it.packageName to it.bytes }
         }
         if (usage.isNotEmpty()) listState.update { it.copy(usage = usage) }
+    }
+
+    /** Switching modes switches the list, the scope and the policy in one step. */
+    fun setActiveMode(id: String) {
+        viewModelScope.launch {
+            settings.setActiveFirewallMode(id)
+            scheduleRuntimeApply()
+        }
     }
 
     fun setFilter(filter: GuardFilter) {

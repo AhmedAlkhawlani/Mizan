@@ -118,6 +118,9 @@
     <string name="saver_transport_other">شبكة أخرى</string>
     <string name="saver_behavior_off">الحماية متوقفة — لا يُحجب شيء الآن.</string>
     <string name="saver_scope_line">نطاق الحجب الحالي: %1$s</string>
+    <string name="mode_general">عام</string>
+    <string name="mode_saver">توفير</string>
+    <string name="mode_payment">دفع</string>
     <string name="saver_scope_all">كل الشبكات</string>
     <string name="saver_scope_cellular">الخلوي</string>
     <string name="saver_scope_wifi">الواي فاي</string>
@@ -139,12 +142,9 @@
     <string name="saver_need_apps">اختر تطبيقاً واحداً على الأقل لتشغيل الحماية.</string>
     <string name="saver_consent_refused">لم تُمنح موافقة VPN، فبقيت الحماية متوقفة. اضغط المفتاح للمحاولة مرة أخرى.</string>
     <string name="saver_apps_empty">لم تختر أي تطبيق بعد. التطبيقات هنا وحدها تُمنع من الشبكة.</string>
-    <string name="saver_apps_choose">اختيار التطبيقات</string>
-    <string name="saver_apps_shared_uid_note">التطبيقات التي تتشارك معرّف UID مع تطبيق محظور تُحجب معه.</string>
-    <string name="saver_picker_title">اختيار التطبيقات</string>
+    <string name="saver_apps_allow_note">كل تطبيق خارج هذه القائمة محجوب.</string>
     <string name="saver_picker_search">ابحث بالاسم أو باسم الحزمة</string>
     <string name="saver_picker_loading">جارٍ قراءة التطبيقات…</string>
-    <string name="saver_picker_done">تم</string>
     <string name="saver_filter_all">الكل</string>
     <string name="saver_filter_blocked">المحظورة</string>
     <string name="saver_filter_heaviest">الأكثر استهلاكاً</string>

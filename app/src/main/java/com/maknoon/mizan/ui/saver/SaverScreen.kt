@@ -83,6 +83,8 @@ import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.BlockScope
+import com.maknoon.mizan.core.domain.saver.FirewallMode
+import com.maknoon.mizan.core.domain.saver.FirewallPolicy
 import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.usage.GuardFilter
 import com.maknoon.mizan.core.domain.usage.GuardSort
@@ -113,7 +115,6 @@ fun SaverScreen(
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
     var consentGranted by remember { mutableStateOf(VpnService.prepare(context) == null) }
     var pendingEnable by rememberSaveable { mutableStateOf(false) }
-    var showingPicker by rememberSaveable { mutableStateOf(false) }
     var consentRefused by rememberSaveable { mutableStateOf(false) }
     // Taking the only VPN slot from another app is a decision, never a side effect.
     var vpnConflict by rememberSaveable { mutableStateOf(false) }
@@ -147,10 +148,11 @@ fun SaverScreen(
         }
     }
 
-    // A press on the switch that had to open the picker first still means "turn protection on":
-    // once an app is selected and the picker closes, the request is honoured instead of dropped.
-    LaunchedEffect(showingPicker, pendingEnable, uiState.blockedPackages.isEmpty()) {
-        if (showingPicker || !pendingEnable || uiState.blockedPackages.isEmpty()) {
+    // A press on the switch with an empty list still means "turn protection on": once the
+    // operator picks an app from the list on this screen, the request is honoured rather than
+    // dropped. The empty-list state is the only thing standing between the two.
+    LaunchedEffect(pendingEnable, uiState.blockedPackages.isEmpty()) {
+        if (!pendingEnable || uiState.blockedPackages.isEmpty()) {
             return@LaunchedEffect
         }
         if (!uiState.serviceRunning && OtherVpnDetector.isActive(context)) {
@@ -200,8 +202,9 @@ fun SaverScreen(
                 }
 
                 GuardToggleAction.CHOOSE_APPS -> {
+                    // The list is on this screen now: remember the intent and let the operator
+                    // pick a row, which turns protection on when they do.
                     pendingEnable = true
-                    showingPicker = true
                 }
 
                 GuardToggleAction.REQUEST_CONSENT -> {
@@ -214,30 +217,16 @@ fun SaverScreen(
                 }
             }
         },
-        onChooseApps = { showingPicker = true },
         onAppBlockedChange = viewModel::setAppBlocked,
         onUndoBulkChange = viewModel::undoBulkChange,
+        onFilterChange = viewModel::setFilter,
+        onSortChange = viewModel::setSort,
+        onBlockSelected = viewModel::blockSelected,
+        onAllowSelected = viewModel::allowSelected,
+        onBlockAllExcept = viewModel::blockAllExcept,
+        onActiveModeChange = viewModel::setActiveMode,
         modifier = modifier,
     )
-
-    if (showingPicker) {
-        SaverAppPickerDialog(
-            uiState = uiState,
-            onFilterChange = viewModel::setFilter,
-            onSortChange = viewModel::setSort,
-            onBlockedChange = viewModel::setAppBlocked,
-            onBlockSelected = viewModel::blockSelected,
-            onAllowSelected = viewModel::allowSelected,
-            onBlockAllExcept = viewModel::blockAllExcept,
-            onUndo = viewModel::undoBulkChange,
-            onDismiss = {
-                showingPicker = false
-                // Closing the picker empty-handed cancels the pending "turn on" request, so a
-                // later tap on an app row cannot switch protection on behind the operator's back.
-                if (uiState.blockedPackages.isEmpty()) pendingEnable = false
-            },
-        )
-    }
 
     if (vpnConflict) {
         AlertDialog(
@@ -283,16 +272,37 @@ internal fun SaverContent(
     consentGranted: Boolean,
     onRequestConsent: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
-    onChooseApps: () -> Unit,
     onAppBlockedChange: (String, Boolean) -> Unit,
     modifier: Modifier = Modifier,
     consentRefused: Boolean = false,
     onUndoBulkChange: () -> Unit = {},
+    onFilterChange: (GuardFilter) -> Unit = {},
+    onSortChange: (GuardSort) -> Unit = {},
+    onBlockSelected: (Set<String>) -> Unit = {},
+    onAllowSelected: (Set<String>) -> Unit = {},
+    onBlockAllExcept: (Set<String>) -> Unit = {},
+    onActiveModeChange: (String) -> Unit = {},
 ) {
-    // The rows follow the chip and the sort; the header keeps counting the whole list, so the
-    // totals do not shrink when the operator narrows the view.
-    val blockedApps = uiState.visibleApps.filter { it.packageName in uiState.blockedPackages }
-    val allowedApps = uiState.visibleApps.filter { it.packageName !in uiState.blockedPackages }
+    var query by rememberSaveable { mutableStateOf("") }
+    var selection by rememberSaveable(
+        stateSaver = listSaver(save = { it.toList() }, restore = { it.toSet() }),
+    ) { mutableStateOf(emptySet<String>()) }
+
+    // One list, one search, one chip: the dialog that used to duplicate this screen is gone.
+    val filtered = remember(uiState.visibleApps, query) {
+        val needle = query.trim()
+        if (needle.isEmpty()) {
+            uiState.visibleApps
+        } else {
+            uiState.visibleApps.filter { app ->
+                app.label.contains(needle, ignoreCase = true) ||
+                    app.packageName.contains(needle, ignoreCase = true)
+            }
+        }
+    }
+    val visibleNames = remember(filtered) { filtered.mapTo(HashSet()) { it.packageName } }
+    val selectionMode = selection.isNotEmpty()
+    val allSelected = filtered.isNotEmpty() && filtered.all { it.packageName in selection }
 
     Column(
         modifier = modifier
@@ -311,6 +321,13 @@ internal fun SaverContent(
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
+            item {
+                ModeBar(
+                    modes = uiState.modes,
+                    activeId = uiState.activeModeId,
+                    onSelect = onActiveModeChange,
+                )
+            }
             item {
                 ConsentCard(
                     consentGranted = consentGranted,
@@ -333,30 +350,78 @@ internal fun SaverContent(
                     AppsHeader(
                         blockedCount = uiState.blockedCount,
                         allowedCount = uiState.allowedCount,
+                        policy = uiState.policy,
                     )
                 }
-                items(blockedApps, key = { it.packageName }) { app ->
-                    AppRow(
-                        app = app,
-                        blocked = true,
-                        onBlockedChange = onAppBlockedChange,
+                item {
+                    OutlinedTextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text(text = stringResource(R.string.saver_picker_search)) },
                     )
                 }
-                items(allowedApps, key = { it.packageName }) { app ->
+                item {
+                    GuardFilterChips(
+                        filter = uiState.filter,
+                        onFilterChange = onFilterChange,
+                    )
+                }
+                item { SortLine(sort = uiState.sort, onSortChange = onSortChange) }
+                if (selectionMode) {
+                    item {
+                        SelectionActions(
+                            onBlockSelected = {
+                                onBlockSelected(selection)
+                                selection = emptySet()
+                            },
+                            onAllowSelected = {
+                                onAllowSelected(selection)
+                                selection = emptySet()
+                            },
+                            onBlockAllExcept = {
+                                onBlockAllExcept(selection)
+                                selection = emptySet()
+                            },
+                            onSelectAll = {
+                                selection = if (allSelected) emptySet() else visibleNames
+                            },
+                            allSelected = allSelected,
+                            count = selection.size,
+                            onCancel = { selection = emptySet() },
+                        )
+                    }
+                }
+                if (filtered.isEmpty()) {
+                    item(key = "empty") {
+                        Text(
+                            text = stringResource(R.string.saver_list_empty_filter),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+                items(filtered, key = { it.packageName }) { app ->
                     AppRow(
                         app = app,
-                        blocked = false,
+                        blocked = app.packageName in uiState.blockedPackages,
+                        allowListed = uiState.policy == FirewallPolicy.ALLOW_LISTED,
+                        selectionMode = selectionMode,
+                        selected = app.packageName in selection,
                         onBlockedChange = onAppBlockedChange,
+                        onToggleSelection = {
+                            selection = if (app.packageName in selection) {
+                                selection - app.packageName
+                            } else {
+                                selection + app.packageName
+                            }
+                        },
+                        onStartSelection = { selection = setOf(app.packageName) },
                     )
                 }
             }
 
-            item {
-                AppsFooter(
-                    appsLoading = uiState.appsLoading,
-                    onChooseApps = onChooseApps,
-                )
-            }
             // The bar outlives the picker: a bulk change is made in the dialog, and the dialog is
             // usually closed straight after, so the offer has to survive the dismissal.
             uiState.undo?.let { undo ->
@@ -958,6 +1023,7 @@ private fun TrafficRowItem(row: TrafficRow, modifier: Modifier = Modifier) {
 private fun AppsHeader(
     blockedCount: Int,
     allowedCount: Int,
+    policy: FirewallPolicy,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -988,10 +1054,10 @@ private fun AppsHeader(
         }
         Text(
             text = stringResource(
-                if (blockedCount == 0) {
-                    R.string.saver_apps_empty
-                } else {
-                    R.string.saver_apps_allowed_note
+                when {
+                    policy == FirewallPolicy.ALLOW_LISTED -> R.string.saver_apps_allow_note
+                    blockedCount == 0 -> R.string.saver_apps_empty
+                    else -> R.string.saver_apps_allowed_note
                 },
             ),
             style = MaterialTheme.typography.bodySmall,
@@ -1000,15 +1066,33 @@ private fun AppsHeader(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppRow(
     app: SaverApp,
     blocked: Boolean,
+    allowListed: Boolean,
+    selectionMode: Boolean,
+    selected: Boolean,
     onBlockedChange: (String, Boolean) -> Unit,
+    onToggleSelection: () -> Unit,
+    onStartSelection: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Row(
-        modifier = modifier
+    val rowModifier = if (selectionMode) {
+        modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .background(
+                if (selected) {
+                    MaterialTheme.colorScheme.primary.copy(alpha = 0.08f)
+                } else {
+                    Color.Transparent
+                },
+            )
+            .toggleable(value = selected, role = Role.Checkbox, onValueChange = { onToggleSelection() })
+    } else {
+        modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
             .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
@@ -1017,16 +1101,22 @@ private fun AppRow(
                 color = MaterialTheme.colorScheme.outline,
                 shape = RoundedCornerShape(12.dp),
             )
-            .toggleable(
-                value = blocked,
-                role = Role.Switch,
-                onValueChange = { onBlockedChange(app.packageName, it) },
+            .combinedClickable(
+                onClick = { onBlockedChange(app.packageName, !blocked) },
+                onLongClick = onStartSelection,
             )
+    }
+
+    Row(
+        modifier = rowModifier
             .heightIn(min = 58.dp)
             .padding(horizontal = 10.dp, vertical = 6.dp),
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        if (selectionMode) {
+            Checkbox(checked = selected, onCheckedChange = null)
+        }
         AppIcon(packageName = app.packageName)
         Column(modifier = Modifier.weight(1f)) {
             Text(
@@ -1051,17 +1141,25 @@ private fun AppRow(
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
-        StatusTag(blocked = blocked)
-        Switch(checked = blocked, onCheckedChange = null)
+        StatusTag(blocked = blocked, allowListed = allowListed)
+        if (!selectionMode) {
+            Switch(checked = blocked, onCheckedChange = null)
+        }
     }
 }
 
 @Composable
-private fun StatusTag(blocked: Boolean, modifier: Modifier = Modifier) {
-    val color = if (blocked) {
-        MaterialTheme.colorScheme.error
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
+private fun StatusTag(
+    blocked: Boolean,
+    allowListed: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    // In an allow mode "allowed" is the exceptional, protected state, so it earns the guard
+    // colour; in a block mode it is the default and stays muted.
+    val color = when {
+        blocked -> MaterialTheme.colorScheme.error
+        allowListed -> MaterialTheme.statusColors.guard
+        else -> MaterialTheme.colorScheme.onSurfaceVariant
     }
     Text(
         text = stringResource(
@@ -1074,218 +1172,6 @@ private fun StatusTag(blocked: Boolean, modifier: Modifier = Modifier) {
             .background(color.copy(alpha = 0.12f))
             .padding(horizontal = 8.dp, vertical = 3.dp),
     )
-}
-
-@Composable
-private fun AppsFooter(
-    appsLoading: Boolean,
-    onChooseApps: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        OutlinedButton(
-            onClick = onChooseApps,
-            enabled = !appsLoading,
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = 48.dp),
-        ) {
-            Text(text = stringResource(R.string.saver_apps_choose))
-        }
-        Text(
-            text = stringResource(R.string.saver_apps_shared_uid_note),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-    }
-}
-
-@Composable
-internal fun SaverAppPickerDialog(
-    uiState: SaverUiState,
-    onFilterChange: (GuardFilter) -> Unit,
-    onSortChange: (GuardSort) -> Unit,
-    onBlockedChange: (String, Boolean) -> Unit,
-    onBlockSelected: (Set<String>) -> Unit,
-    onAllowSelected: (Set<String>) -> Unit,
-    onBlockAllExcept: (Set<String>) -> Unit,
-    onUndo: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    var query by rememberSaveable { mutableStateOf("") }
-    var selection by rememberSaveable(stateSaver = listSaver(
-        save = { it.toList() },
-        restore = { it.toSet() },
-    )) { mutableStateOf(emptySet<String>()) }
-
-    val apps = uiState.visibleApps
-    val filtered = remember(apps, query) {
-        val needle = query.trim()
-        if (needle.isEmpty()) {
-            apps
-        } else {
-            apps.filter { app ->
-                app.label.contains(needle, ignoreCase = true) ||
-                    app.packageName.contains(needle, ignoreCase = true)
-            }
-        }
-    }
-    // A selected app can leave the view when the chip changes; the selection follows the view.
-    val visibleNames = remember(filtered) { filtered.mapTo(HashSet()) { it.packageName } }
-    val selectionMode = selection.isNotEmpty()
-    val allSelected = filtered.isNotEmpty() && filtered.all { it.packageName in selection }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(
-            usePlatformDefaultWidth = false,
-            decorFitsSystemWindows = false,
-        ),
-    ) {
-        Surface(
-            modifier = Modifier.fillMaxSize(),
-            color = MaterialTheme.colorScheme.background,
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
-                    .padding(horizontal = 24.dp, vertical = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                if (selectionMode) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        TextButton(onClick = { selection = emptySet() }) {
-                            Text(text = stringResource(R.string.saver_selection_cancel))
-                        }
-                        Text(
-                            text = pluralStringResource(
-                                R.plurals.saver_selection_count,
-                                selection.size,
-                                selection.size,
-                            ),
-                            style = MaterialTheme.typography.titleMedium,
-                            modifier = Modifier.weight(1f),
-                            textAlign = TextAlign.Center,
-                        )
-                        TextButton(
-                            onClick = {
-                                // Tapping it again clears, so one button covers both directions.
-                                selection = if (allSelected) {
-                                    emptySet()
-                                } else {
-                                    visibleNames
-                                }
-                            },
-                        ) {
-                            Text(
-                                text = stringResource(
-                                    if (allSelected) {
-                                        R.string.saver_selection_clear
-                                    } else {
-                                        R.string.saver_selection_all
-                                    },
-                                ),
-                            )
-                        }
-                    }
-                } else {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.saver_picker_title),
-                            style = MaterialTheme.typography.titleLarge,
-                            modifier = Modifier.weight(1f),
-                        )
-                        TextButton(onClick = onDismiss) {
-                            Text(text = stringResource(R.string.saver_picker_done))
-                        }
-                    }
-                }
-
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    modifier = Modifier.fillMaxWidth(),
-                    singleLine = true,
-                    label = { Text(text = stringResource(R.string.saver_picker_search)) },
-                )
-                GuardFilterChips(filter = uiState.filter, onFilterChange = onFilterChange)
-                SortLine(sort = uiState.sort, onSortChange = onSortChange)
-                when {
-                    uiState.appsLoading -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        CircularProgressIndicator()
-                    }
-
-                    filtered.isEmpty() -> Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center,
-                    ) {
-                        Text(
-                            text = stringResource(R.string.saver_list_empty_filter),
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-
-                    else -> LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentPadding = PaddingValues(vertical = 8.dp),
-                    ) {
-                        items(filtered, key = { it.packageName }) { app ->
-                            AppPickerRow(
-                                app = app,
-                                checked = app.packageName in uiState.blockedPackages,
-                                selectionMode = selectionMode,
-                                selected = app.packageName in selection,
-                                onCheckedChange = { checked ->
-                                    onBlockedChange(app.packageName, checked)
-                                },
-                                onToggleSelection = {
-                                    selection = if (app.packageName in selection) {
-                                        selection - app.packageName
-                                    } else {
-                                        selection + app.packageName
-                                    }
-                                },
-                                onStartSelection = {
-                                    selection = setOf(app.packageName)
-                                },
-                            )
-                        }
-                    }
-                }
-
-                if (selectionMode) {
-                    SelectionActions(
-                        onBlockSelected = { onBlockSelected(selection); selection = emptySet() },
-                        onAllowSelected = { onAllowSelected(selection); selection = emptySet() },
-                        onBlockAllExcept = { onBlockAllExcept(selection); selection = emptySet() },
-                    )
-                }
-                uiState.undo?.let { undo ->
-                    UndoBar(undo = undo, onUndo = onUndo)
-                }
-            }
-        }
-    }
 }
 
 @Composable
@@ -1359,10 +1245,46 @@ private fun SelectionActions(
     onBlockSelected: () -> Unit,
     onAllowSelected: () -> Unit,
     onBlockAllExcept: () -> Unit,
+    onSelectAll: () -> Unit,
+    allSelected: Boolean,
+    count: Int,
+    onCancel: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextButton(onClick = onCancel) {
+                Text(
+                    text = stringResource(R.string.saver_selection_cancel),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+            Text(
+                text = pluralStringResource(
+                    R.plurals.saver_selection_count,
+                    count,
+                    count,
+                ),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center,
+            )
+            TextButton(onClick = onSelectAll) {
+                Text(
+                    text = stringResource(
+                        if (allSelected) R.string.saver_selection_clear
+                        else R.string.saver_selection_all,
+                    ),
+                    style = MaterialTheme.typography.labelMedium,
+                )
+            }
+        }
     Row(
-        modifier = modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         FilledTonalButton(
@@ -1401,6 +1323,7 @@ private fun SelectionActions(
                 textAlign = TextAlign.Center,
             )
         }
+    }
     }
 }
 
@@ -1444,7 +1367,6 @@ private fun UndoBar(
     }
 }
 
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun AppPickerRow(
     app: SaverApp,
@@ -1547,6 +1469,38 @@ private fun ExplanationCard(
     }
 }
 
+@Composable
+private fun ModeBar(
+    modes: List<FirewallMode>,
+    activeId: String,
+    onSelect: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        modes.forEach { mode ->
+            FilterChip(
+                selected = mode.id == activeId,
+                onClick = { if (mode.id != activeId) onSelect(mode.id) },
+                label = { Text(text = mode.label()) },
+            )
+        }
+    }
+}
+
+@Composable
+private fun FirewallMode.label(): String = name ?: stringResource(
+    when (id) {
+        FirewallMode.SAVER -> R.string.mode_saver
+        FirewallMode.PAYMENT -> R.string.mode_payment
+        else -> R.string.mode_general
+    },
+)
+
 @StringRes
 private fun GuardFilter.labelRes(): Int = when (this) {
     GuardFilter.ALL -> R.string.saver_filter_all
@@ -1602,7 +1556,6 @@ private fun SaverConsentPreview() {
             consentGranted = false,
             onRequestConsent = {},
             onEnabledChange = {},
-            onChooseApps = {},
             onAppBlockedChange = { _, _ -> },
         )
     }
@@ -1649,7 +1602,6 @@ private fun SaverActivePreview() {
             consentGranted = true,
             onRequestConsent = {},
             onEnabledChange = {},
-            onChooseApps = {},
             onAppBlockedChange = { _, _ -> },
         )
     }

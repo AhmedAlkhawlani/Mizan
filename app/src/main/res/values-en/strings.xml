@@ -116,6 +116,9 @@
     <string name="saver_transport_other">Other network</string>
     <string name="saver_behavior_off">Protection is off — nothing is blocked right now.</string>
     <string name="saver_scope_line">Current block scope: %1$s</string>
+    <string name="mode_general">General</string>
+    <string name="mode_saver">Saver</string>
+    <string name="mode_payment">Payment</string>
     <string name="saver_scope_all">Every network</string>
     <string name="saver_scope_cellular">Mobile data</string>
     <string name="saver_scope_wifi">Wi-Fi</string>
@@ -137,12 +140,9 @@
     <string name="saver_need_apps">Choose at least one app to start protection.</string>
     <string name="saver_consent_refused">VPN consent was not granted, so protection stayed off. Press the switch to try again.</string>
     <string name="saver_apps_empty">No apps chosen yet. Only apps listed here are kept off the network.</string>
-    <string name="saver_apps_choose">Choose apps</string>
-    <string name="saver_apps_shared_uid_note">Apps that share a UID with a blocked app are blocked with it.</string>
-    <string name="saver_picker_title">Choose apps</string>
+    <string name="saver_apps_allow_note">Every app outside this list is blocked.</string>
     <string name="saver_picker_search">Search by name or package</string>
     <string name="saver_picker_loading">Reading installed apps…</string>
-    <string name="saver_picker_done">Done</string>
     <string name="saver_filter_all">All</string>
     <string name="saver_filter_blocked">Blocked</string>
     <string name="saver_filter_heaviest">Heaviest</string>

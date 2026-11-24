@@ -23,6 +23,7 @@ import android.util.Log
 import android.util.SparseArray
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
+import androidx.core.util.size
 import androidx.core.net.toUri
 import com.maknoon.mizan.MainActivity
 import com.maknoon.mizan.R
@@ -464,8 +465,8 @@ class MizanVpnService : VpnService() {
         }
         // SparseArray rather than Map: the read loop looks this up once per packet, and a Map<Int, …>
         // would box a fresh Integer every time.
-        return SparseArray<String?>(uidToPackage.size()).apply {
-            for (i in 0 until uidToPackage.size()) {
+        return SparseArray<String?>(uidToPackage.size).apply {
+            for (i in 0 until uidToPackage.size) {
                 val uid = uidToPackage.keyAt(i)
                 put(uid, if (uidCount[uid] == 1) uidToPackage.valueAt(i) else null)
             }

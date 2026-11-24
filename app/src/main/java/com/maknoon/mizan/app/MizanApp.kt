@@ -37,6 +37,8 @@ import com.maknoon.mizan.ui.dashboard.DashboardScreen
 import com.maknoon.mizan.ui.help.HelpScreen
 import com.maknoon.mizan.ui.history.HistoryScreen
 import com.maknoon.mizan.ui.onboarding.OnboardingScreen
+import com.maknoon.mizan.ui.setup.ModeSetupChoice
+import com.maknoon.mizan.ui.setup.ModeSetupScreen
 import com.maknoon.mizan.ui.saver.SaverScreen
 import com.maknoon.mizan.ui.settings.LanguageScreen
 import com.maknoon.mizan.ui.settings.SettingsScreen
@@ -95,6 +97,9 @@ fun MizanApp(
     shortcutDestination: String? = null,
     onboardingCompleted: Boolean? = true,
     onOnboardingCompleted: () -> Unit = {},
+    firewallSetupCompleted: Boolean? = true,
+    onFirewallSetupChoice: (ModeSetupChoice) -> Unit = {},
+    onFirewallSetupLater: () -> Unit = {},
     onShortcutDestinationHandled: () -> Unit = {},
 ) {
     // Null means the settings store has not answered yet; drawing the shell first and the
@@ -102,6 +107,18 @@ fun MizanApp(
     if (onboardingCompleted != true) {
         if (onboardingCompleted == false) {
             OnboardingScreen(onFinished = onOnboardingCompleted)
+        }
+        return
+    }
+
+    // After the walkthrough, one screen with the three modes. Null while DataStore answers, so a
+    // device that already answered never sees the cards flash.
+    if (firewallSetupCompleted != true) {
+        if (firewallSetupCompleted == false) {
+            ModeSetupScreen(
+                onChoose = onFirewallSetupChoice,
+                onLater = onFirewallSetupLater,
+            )
         }
         return
     }

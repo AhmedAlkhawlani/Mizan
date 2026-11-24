@@ -117,6 +117,16 @@
     <string name="saver_behavior_off">Protection is off — nothing is blocked right now.</string>
     <string name="saver_scope_line">Current block scope: %1$s</string>
     <string name="mode_general">General</string>
+    <string name="setup_title">How should Mizan protect you?</string>
+    <string name="setup_subtitle">Pick a mode now; you can change it any time from the Guard screen.</string>
+    <string name="setup_recommended">Recommended</string>
+    <string name="setup_protect_title">Protect my data</string>
+    <string name="setup_protect_body">Blocks on mobile data only, starting with today\'s ten heaviest apps so you can review them before switching on.</string>
+    <string name="setup_payment_title">Payment mode</string>
+    <string name="setup_payment_body">Allows the default messaging app, the default browser and Mizan, and blocks everything else on every network. Add your wallets after.</string>
+    <string name="setup_manual_title">I\'ll choose myself</string>
+    <string name="setup_manual_body">An empty list that you build from the Guard screen.</string>
+    <string name="setup_later">Later</string>
     <string name="mode_saver">Saver</string>
     <string name="mode_payment">Payment</string>
     <string name="saver_scope_all">Every network</string>

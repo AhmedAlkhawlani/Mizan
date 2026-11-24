@@ -83,6 +83,20 @@ class MizanSettings(context: Context) {
         .map { preferences -> readModes(preferences) }
         .distinctUntilChanged()
 
+    /**
+     * Whether the first-run mode picker has been answered or skipped.
+     *
+     * Absent means "not seen", so an update that introduces it shows the cards once instead of
+     * hiding them from every existing install.
+     */
+    val firewallSetupCompleted: Flow<Boolean> = store.data
+        .map { preferences -> preferences[FIREWALL_SETUP_COMPLETED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setFirewallSetupCompleted() {
+        store.edit { preferences -> preferences[FIREWALL_SETUP_COMPLETED] = true }
+    }
+
     val activeFirewallModeId: Flow<String> = store.data
         .map { preferences ->
             preferences[ACTIVE_FIREWALL_MODE] ?: FirewallMode.GENERAL
@@ -318,6 +332,7 @@ class MizanSettings(context: Context) {
         val BADGE_STYLE_MIGRATED = booleanPreferencesKey("badge_style_migration_done")
         val FIREWALL_MODES = stringSetPreferencesKey("firewall_modes")
         val ACTIVE_FIREWALL_MODE = stringPreferencesKey("active_firewall_mode")
+        val FIREWALL_SETUP_COMPLETED = booleanPreferencesKey("firewall_setup_completed")
 
         fun modeNameKey(id: String) = stringPreferencesKey("firewall_mode_" + id + "_name")
         fun modeScopeKey(id: String) = stringPreferencesKey("firewall_mode_" + id + "_scope")

@@ -119,6 +119,16 @@
     <string name="saver_behavior_off">الحماية متوقفة — لا يُحجب شيء الآن.</string>
     <string name="saver_scope_line">نطاق الحجب الحالي: %1$s</string>
     <string name="mode_general">عام</string>
+    <string name="setup_title">كيف تحمي بياناتك؟</string>
+    <string name="setup_subtitle">اختر وضعاً الآن، وتستطيع تغييره في أي وقت من شاشة الحماية.</string>
+    <string name="setup_recommended">موصى به</string>
+    <string name="setup_protect_title">احمِ بياناتي</string>
+    <string name="setup_protect_body">يحجب على الخلوي فقط، ويبدأ بأكثر ١٠ تطبيقات استهلاكاً اليوم لتراجعها قبل التشغيل.</string>
+    <string name="setup_payment_title">وضع الدفع</string>
+    <string name="setup_payment_body">يسمح بتطبيق الرسائل والمتصفح الافتراضيين وميزان، ويحجب الباقي على كل الشبكات. أضف محافظك بعدها.</string>
+    <string name="setup_manual_title">سأختار بنفسي</string>
+    <string name="setup_manual_body">قائمة فارغة، وتبنيها كما تريد من شاشة الحماية.</string>
+    <string name="setup_later">لاحقاً</string>
     <string name="mode_saver">توفير</string>
     <string name="mode_payment">دفع</string>
     <string name="saver_scope_all">كل الشبكات</string>

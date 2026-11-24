@@ -1,39 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
-  نسخة أحادية اللون لأيقونات أندرويد ١٣ الملوّنة بالنظام (Themed Icons).
-  أندرويد يلوّنها بنفسه، فكل شيء أبيض: الحلقة والسهمان واللؤلؤة.
-  المقياس ٠٫١٩ كالطبقة الأمامية، والمحتوى ٦٩٫٦dp داخل مربّع ٧٢dp.
+  ميزان — نسخة أحادية اللون (Android 13+ Themed Icons).
+  الشبكة 108dp. المقياس 0.19: أقصى نصف قطر للمحتوى 183 × 0.19 = 34.8،
+  والمحتوى يمتد 69.6dp داخل مربّع 72dp.
+  translate = 54 - 256 ثابت لتحويل مركز 512 إلى مركز 108.
 -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="108dp"
-    android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
     <group
-        android:scaleX="0.19"
-        android:scaleY="0.19"
-        android:translateX="5.4"
-        android:translateY="5.4">
-
-        <!-- الحلقة -->
-        <path
-            android:pathData="M256,80 a176,176 0 1,0 0.1,0 z"
-            android:fillColor="#00000000"
-            android:strokeColor="#FFFFFF"
-            android:strokeWidth="18" />
-
-        <!-- السهمان: مصمتان -->
-        <path
-            android:pathData="M179,172 L213,172 L213,300 L227,300 L196,340 L165,300 L179,300 Z"
-            android:fillColor="#FFFFFF" />
-        <path
-            android:pathData="M299,340 L333,340 L333,212 L347,212 L316,172 L285,212 L299,212 Z"
-            android:fillColor="#FFFFFF" />
-
-        <!-- اللؤلؤة: مصمتة، ولا تُحذف -->
-        <path
-            android:pathData="M256,227 a29,29 0 1,0 0.1,0 z"
+        android:pivotX="256" android:pivotY="256"
+        android:scaleX="0.19" android:scaleY="0.19"
+        android:translateX="-202" android:translateY="-202">
+        <!-- المؤشّر -->
+        <path android:pathData="M256,80 a176,176 0 1,0 0.1,0 z"
+            android:strokeColor="#FFFFFF" android:strokeWidth="16" android:fillColor="#00000000" />
+        <!-- السهمان -->
+        <path android:pathData="M196,172 L196,304 M168,300 L196,340 L224,300"
+            android:strokeColor="#FFFFFF" android:strokeWidth="32" android:strokeLineCap="butt" />
+        <path android:pathData="M316,340 L316,208 M288,212 L316,172 L344,212"
+            android:strokeColor="#FFFFFF" android:strokeWidth="32" android:strokeLineCap="butt" />
+        <!-- اللؤلؤة: لا تُحذف في النسخة الأحادية -->
+        <path android:pathData="M256,230 a26,26 0 1,0 0.1,0 z"
             android:fillColor="#FFFFFF" />
     </group>
 </vector>

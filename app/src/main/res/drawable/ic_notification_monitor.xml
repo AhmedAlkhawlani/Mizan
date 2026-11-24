@@ -1,10 +1,43 @@
-<!-- Material Icons "swap_vert" (Apache 2.0). Notification icons must be a flat white glyph. -->
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  ميزان — العلامة الأحادية للأيقونة الصغيرة في شريط الحالة ولتبويب الإعدادات السريعة.
+  نفس هندسة ic_launcher_monochrome لكن على شبكة 24dp: النظام يرسمها بحجم 24 ويصبغها بنفسه،
+  فالمطلوب صورة ظلّية بيضاء بلا خلفية.
+  المقياس ٠٫٠٥٩٧: قطر الحلقة 352 وحدة × ٠٫٠٥٩٧ ≈ ٢١dp داخل ٢٤، ومركز 256 يقع على ١٢.
+-->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M16,17.01V10h-2v7.01h-3L15,21l4,-3.99h-3zM9,3L5,6.99h3V14h2V6.99h3L9,3z" />
+    <group
+        android:pivotX="256"
+        android:pivotY="256"
+        android:scaleX="0.0597"
+        android:scaleY="0.0597"
+        android:translateX="-3.28"
+        android:translateY="-3.28">
+        <!-- الحلقة -->
+        <path
+            android:pathData="M256,80 a176,176 0 1,0 0.1,0 z"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="16" />
+        <!-- السهم النازل -->
+        <path
+            android:pathData="M196,172 L196,304 M168,300 L196,340 L224,300"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="butt"
+            android:strokeWidth="32" />
+        <!-- السهم الصاعد -->
+        <path
+            android:pathData="M316,340 L316,208 M288,212 L316,172 L344,212"
+            android:strokeColor="#FFFFFF"
+            android:strokeLineCap="butt"
+            android:strokeWidth="32" />
+        <!-- اللؤلؤة -->
+        <path
+            android:pathData="M256,230 a26,26 0 1,0 0.1,0 z"
+            android:fillColor="#FFFFFF" />
+    </group>
 </vector>

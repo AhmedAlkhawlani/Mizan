@@ -6,3 +6,4 @@ bc0b6a1a3c44892355adf53c16bba16bf3fdd6add53b72e0cd531209012ab479  releases/1.0.2
 1640422c78d57812022f808a3b0b9fc5017cadc46debe90d7ad5e207e25498bb  releases/1.0.5/Mizan-v1.0.5-Release.apk
 b1abf03626ca5b3de768e15e4fee69f5e1f8c28366b254570689215c710d1ece  releases/1.0.6/Mizan-v1.0.6-Release.apk
 60488353bb7264abae370eff7bc749fb67db1aed2df63322eb3594806f234720  releases/1.1.0/Mizan-v1.1.0-Release.apk
+d3e4d1f1d628387f153f61efded8f5d6ccbdfd167af54794c38e6ef0533a697e  releases/1.2.0/Mizan-v1.2.0-Release.apk

@@ -1,0 +1,1 @@
+Protection is now lists you create: every list is the set of apps allowed through, and it applies on Wi-Fi and mobile data alike. Create, rename and delete as many as you need; an empty list blocks everything. Also: the guard no longer costs a core (34% to 0%), the tunnel closes when the network drops instead of swallowing retries, and the app has one icon everywhere.

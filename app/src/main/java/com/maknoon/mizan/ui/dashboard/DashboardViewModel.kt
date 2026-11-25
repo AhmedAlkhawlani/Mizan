@@ -26,7 +26,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 
 /**
- * Feeds the dashboard: the live monitor state, the resolved connection for the metered chip,
+ * Feeds the dashboard: the live monitor state, the resolved connection for the transport chip,
  * and the device's daily cap so the glowing budget bar compares today against a stored limit
  * only — never against an invented one.
  */
@@ -69,7 +69,7 @@ class DashboardViewModel(application: Application) : AndroidViewModel(applicatio
             it.period == BudgetPeriod.DAILY && it.enabled && it.limitBytes > 0L
         }
         monitoring.toDashboardUiState().copy(
-            networkMetered = network?.metered,
+            networkTransport = network?.transport,
             // Only a tunnel the service reports as established counts as protection; the stored
             // switch alone would claim a guard that may have failed to start.
             guardProtected = if (!saverEnabled) null else guard.active,

@@ -50,8 +50,6 @@
     <string name="support_number_copy">نسخ الرقم</string>
     <string name="support_number_copied">نُسخ الرقم، استخدمه في محفظتك.</string>
     <string name="support_footer">دعمك اختياري تماماً.. وميزان يبقى مجانياً للأبد.</string>
-    <string name="network_chip_metered">شبكة محدودة</string>
-    <string name="network_chip_unmetered">شبكة غير محدودة</string>
     <string name="apps_access_title">الوصول إلى بيانات الاستخدام</string>
     <string name="apps_access_body">ليعرف ميزان استهلاك كل تطبيق، يحتاج إذن «الوصول إلى بيانات الاستخدام» من إعدادات النظام. يمنح هذا الإذن أندرويد صلاحية أوسع (معرفة التطبيقات التي تستخدمها)، لكن ميزان لا يقرأ إلا عدّادات البايتات، ولا يرسل شيئاً خارج الجهاز.</string>
     <string name="apps_access_action">فتح إعدادات الوصول</string>
@@ -143,7 +141,7 @@
     <string name="saver_need_consent">امنح موافقة VPN أولاً لتشغيل الحماية.</string>
     <string name="saver_need_apps">اختر تطبيقاً واحداً على الأقل لتشغيل الحماية.</string>
     <string name="saver_consent_refused">لم تُمنح موافقة VPN، فبقيت الحماية متوقفة. اضغط المفتاح للمحاولة مرة أخرى.</string>
-    <string name="saver_apps_empty">لم تختر أي تطبيق بعد. التطبيقات هنا وحدها تُمنع من الشبكة.</string>
+    <string name="saver_apps_empty">لا شيء محجوب الآن — كل التطبيقات المثبّتة مسموحة في هذه القائمة.</string>
     <string name="saver_apps_allow_note">كل تطبيق خارج هذه القائمة محجوب.</string>
     <string name="saver_picker_search">ابحث بالاسم أو باسم الحزمة</string>
     <string name="saver_picker_loading">جارٍ قراءة التطبيقات…</string>

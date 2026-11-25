@@ -22,9 +22,6 @@ private val Context.settingsDataStore: DataStore<Preferences> by preferencesData
     name = "mizan_settings",
 )
 
-/** Superseded by `data_saver_block_scope`; still read so an existing choice survives the update. */
-private val PROTECT_EVERY_NETWORK = booleanPreferencesKey("data_saver_protect_every_network")
-
 /**
  * Local, unencrypted-by-design settings (docs/03). Nothing here ever leaves the device, so the
  * store is a plain preferences file rather than anything synchronised.
@@ -313,7 +310,6 @@ class MizanSettings(context: Context) {
         val CYCLE_START_DAY = intPreferencesKey("cycle_start_day")
         val DATA_SAVER_ENABLED = booleanPreferencesKey("data_saver_enabled")
         val BLOCKED_PACKAGES = stringSetPreferencesKey("data_saver_blocked_packages")
-        val BLOCK_SCOPE = stringPreferencesKey("data_saver_block_scope")
         val ONBOARDING_COMPLETED = booleanPreferencesKey("onboarding_completed")
         val STATUS_BAR_SPEED_MODE = stringPreferencesKey("status_bar_speed_mode")
         val STATUS_BAR_SHOW_BYTES = booleanPreferencesKey("status_bar_show_bytes")

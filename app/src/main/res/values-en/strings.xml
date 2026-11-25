@@ -48,8 +48,6 @@
     <string name="support_number_copy">Copy number</string>
     <string name="support_number_copied">Number copied — paste it in your wallet.</string>
     <string name="support_footer">Support is entirely optional.. and Mizan stays free forever.</string>
-    <string name="network_chip_metered">Metered</string>
-    <string name="network_chip_unmetered">Unmetered</string>
     <string name="apps_access_title">Usage access</string>
     <string name="apps_access_body">To measure each app\u2019s data use, Mizan needs the Usage access permission from system settings. Android grants broader access than that (which apps you use), but Mizan reads byte counters only and never sends anything off the device.</string>
     <string name="apps_access_action">Open access settings</string>
@@ -141,7 +139,7 @@
     <string name="saver_need_consent">Grant VPN consent first to start protection.</string>
     <string name="saver_need_apps">Choose at least one app to start protection.</string>
     <string name="saver_consent_refused">VPN consent was not granted, so protection stayed off. Press the switch to try again.</string>
-    <string name="saver_apps_empty">No apps chosen yet. Only apps listed here are kept off the network.</string>
+    <string name="saver_apps_empty">Nothing is blocked — every installed app is allowed in this list.</string>
     <string name="saver_apps_allow_note">Every app outside this list is blocked.</string>
     <string name="saver_picker_search">Search by name or package</string>
     <string name="saver_picker_loading">Reading installed apps…</string>

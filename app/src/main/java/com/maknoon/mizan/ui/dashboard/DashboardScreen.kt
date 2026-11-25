@@ -58,6 +58,8 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maknoon.mizan.R
+import com.maknoon.mizan.ui.common.labelRes
+import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.designsystem.component.FractionBar
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
 import com.maknoon.mizan.core.designsystem.theme.statusColors
@@ -133,7 +135,7 @@ internal fun DashboardContent(
                     fontWeight = FontWeight.ExtraBold,
                 )
                 Spacer(Modifier.size(8.dp))
-                NetworkChip(metered = uiState.networkMetered)
+                NetworkChip(transport = uiState.networkTransport)
                 uiState.guardProtected?.let { protected ->
                     Spacer(Modifier.size(6.dp))
                     GuardChip(protected = protected)
@@ -200,15 +202,18 @@ internal fun DashboardContent(
     }
 }
 
-/** docs/02 §4.6: the chip reports the resolved profile of the current default network. */
+/**
+ * The connection, named by its transport.
+ *
+ * It used to name metering ("metered" / "unmetered"), which stopped meaning anything once a list
+ * began applying on every network: the chip was answering a question the firewall no longer asks.
+ * The transport is a fact about the connection that stays true.
+ */
 @Composable
-private fun NetworkChip(metered: Boolean?, modifier: Modifier = Modifier) {
-    // Green is reserved for protection, so an unmetered connection uses the data colour: it is
-    // a fact about the connection, not a good state.
-    val (labelRes, tint) = when (metered) {
-        true -> R.string.network_chip_metered to MaterialTheme.statusColors.warning
-        false -> R.string.network_chip_unmetered to MaterialTheme.colorScheme.primary
+private fun NetworkChip(transport: NetworkTransport?, modifier: Modifier = Modifier) {
+    val (labelRes, tint) = when (transport) {
         null -> R.string.saver_network_disconnected to MaterialTheme.colorScheme.onSurfaceVariant
+        else -> transport.labelRes() to MaterialTheme.colorScheme.primary
     }
     val shape = RoundedCornerShape(999.dp)
     Box(
@@ -598,7 +603,7 @@ private fun DashboardRunningPreview() {
                 todayTotal = "1.24 GB",
                 mobileTotal = "120 MB",
                 wifiTotal = "1.12 GB",
-                networkMetered = true,
+                networkTransport = NetworkTransport.WIFI,
                 dailyBudgetLimit = "2.00 GB",
                 dailyBudgetFraction = 0.62f,
             ),

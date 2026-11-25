@@ -1,5 +1,7 @@
 package com.maknoon.mizan.ui.dashboard
 
+import com.maknoon.mizan.core.domain.network.NetworkTransport
+
 import com.maknoon.mizan.core.domain.format.ByteFormatter
 import com.maknoon.mizan.monitoring.MonitoringState
 
@@ -19,7 +21,8 @@ data class DashboardUiState(
     val wifiTotal: String = UNKNOWN,
     val partial: Boolean = false,
     /** null while the connection is unknown or absent; the chip then says so instead of guessing. */
-    val networkMetered: Boolean? = null,
+    /** The current transport, or null when nothing is connected. */
+    val networkTransport: NetworkTransport? = null,
     /**
      * Whether the firewall is up right now. `null` means the operator never switched protection
      * on, so no chip is drawn: an "unprotected" badge on every launch would be noise, not news.

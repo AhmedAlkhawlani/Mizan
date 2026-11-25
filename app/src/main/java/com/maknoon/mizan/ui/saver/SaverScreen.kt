@@ -78,6 +78,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.maknoon.mizan.R
+import com.maknoon.mizan.ui.common.labelRes
 import com.maknoon.mizan.core.designsystem.theme.MizanPalette
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
 import com.maknoon.mizan.core.designsystem.theme.statusColors
@@ -1769,15 +1770,6 @@ private fun GuardFilter.labelRes(): Int = when (this) {
 private fun GuardSort.labelRes(): Int = when (this) {
     GuardSort.HEAVIEST -> R.string.saver_sort_heaviest
     GuardSort.NAME -> R.string.saver_sort_name
-}
-
-@StringRes
-private fun NetworkTransport.labelRes(): Int = when (this) {
-    NetworkTransport.WIFI -> R.string.saver_transport_wifi
-    NetworkTransport.CELLULAR -> R.string.saver_transport_cellular
-    NetworkTransport.ETHERNET -> R.string.saver_transport_ethernet
-    NetworkTransport.VPN -> R.string.saver_transport_vpn
-    NetworkTransport.OTHER -> R.string.saver_transport_other
 }
 
 @StringRes

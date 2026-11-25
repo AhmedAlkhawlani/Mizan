@@ -1,107 +1,106 @@
-# Release notes 1.1.0
+# Release notes 1.2.0
 
-Published 2026‑11‑17. **A layout release only**: no new permission, no change to measurement, to the
-database, or to how guarding behaves. Everything here changes *where* things live, not *what* they do.
+Released 2026-11-25. **A behaviour release**: the Guard screen stops being one blocklist with a
+scope and becomes **allow lists you create**, the slowest defect in the app is fixed, and the icon
+is one icon everywhere.
 
-## What's new
+---
 
-### 1) A real Settings screen — a fifth tab
+## 1) The guard is now lists you own
 
-Settings were scattered: budget and badge behind a gear in the dashboard header, language buried
-inside "About". The bottom bar now has five tabs — **Home · Apps · Guard · History · Settings** — and
-the gear and the ℹ button are gone from the header. Both sat under the thumb's reach on a large
-phone, and both were hiding the language and the guide two levels deep.
+1.1.0 had one list, one scope (every network / cellular / Wi-Fi), and a line saying "unmetered
+network — blocked apps are allowed now". All of that is gone.
 
-Settings has four groups:
+A list is now **the set of apps allowed through**. Everything else is blocked. A list applies on
+**every network** — Wi-Fi and mobile data alike — with no scope and no question about whether the
+connection is metered.
 
-- **Budget** — one row opening "Budget and cycle".
-- **Display** — "Status-bar badge".
-- **App** — Language · About Mizan · User guide.
-- **Coming soon** — Network profiles · Quiet hours · Backup, disabled and dimmed with a "soon" tag,
-  so the roadmap is visible instead of the app looking finished.
+- **One default list, "General"**, holding the apps you allow.
+- **"+ List"**: create and name as many as you need — travel, work, payment. A new list starts
+  empty, and an empty list blocks everything: the strongest setting, not the weakest, which is why
+  the create sheet says so before you tap.
+- **Rename** and **delete** for every list you made. "General" cannot be deleted, and deleting the
+  active list falls back to it automatically so the guard is never left with nothing to enforce.
 
-### 2) The status-bar badge is its own screen
+## 2) Two directions of control
 
-Moved out of the budget screen (≈230 lines) into its own. Every option is unchanged, with two
-improvements:
+- **From the list**: search, filter, sort, long-press to select several apps, then allow, block, or
+  block everything except the selection — with a ten-second undo.
+- **From the app**: a "⋯" on every row opens your lists with checkmarks. One tap adds the app to
+  any list or removes it, without leaving the screen.
 
-- **The preview grew from 28dp to 44dp**, because the difference between bold and regular glyphs,
-  and between `345ᴷ` and `345 KB/s`, is invisible at the real slot size. The preview draws the
-  notification's own code, not an approximation.
-- **A Samsung hint card**: some Samsung devices hide app icons from the bar by default, so instead of
-  concluding the badge is broken, the operator gets the steps to reveal it.
+The separate app picker is **gone**: it showed the same list twice, and everything it did now
+lives on the Guard screen.
 
-### 3) Language is its own screen
+## 3) Performance: 34% → 0%
 
-Language is a preference, not an identity statement, so it moved out of "About" into Settings. The
-behaviour is unchanged: the choice is stored immediately and the activity is recreated, so the
-direction (RTL/LTR) is right from the first frame.
+Measured on a real device, 267 apps blocked, protection running:
 
-### 4) New badge default: unit under the figure — for fresh installs only
+| State | 1.1.0 | 1.2.0 |
+|---|---|---|
+| Online | 34% of a core · 368k page faults in two minutes | **0%** |
+| Offline | 14%, tunnel still up | **0%, tunnel closed** |
+| System load | 25.8 | **3.75** |
 
-The default template is now `UNDER` (figure above, full `KB/s` beneath) because it is the only
-template that stays legible when the unit is a whole word rather than a single letter.
+The cause was three places allocating memory **per packet**: a new map per packet, a copy of both
+addresses, and a platform (binder) call for every new flow. With no connectivity every blocked app
+retries with a fresh source port, so the cache missed every time — which is why the phone felt
+heavy exactly when the network dropped.
 
-**Anyone who installed Mizan before this release keeps their shape.** On first launch their previous
-value is written explicitly, so nobody wakes up to a badge that changed under their thumb. The
-decision is recorded in `docs/16 §4`.
+Now: a mutable counter that publishes a snapshot once a second, a parser that fills a reusable
+holder, and an allocation-free cache with a cap of 400 platform lookups per second — past that a
+packet counts as unknown instead of costing a round-trip.
 
-### 5) Small fixes found along the way
+## 4) The tunnel closes when the network goes
 
-- **A boot race in pinning the default**: the value was pinned from the app screen only. A device
-  that reboots starts the monitoring service from the boot receiver *before* any screen opens, so it
-  would wrongly take the new default. Pinning moved into `MonitoringService.onCreate`, *before* the
-  first style read. The function is idempotent.
-- **Two strings became dead** after the gear and ℹ were removed (`dashboard_budget_settings`,
-  `dashboard_about`) — deleted.
-- **A duplicated line** on the language screen: the same sentence appeared in the header and inside
-  the card. It stays in the header only.
+Our tunnel is the active network as far as Android is concerned, and it is described as
+`WIFI|VPN` and `VALIDATED`, so the guard kept believing there was a connection even with every
+radio off — the tunnel stayed up and blocked apps retried inside it forever. The source now asks
+for the network *underneath* the tunnel; nothing underneath means no connection, so the tunnel
+closes and the screen says "no connection — nothing is blocked right now".
 
-## Verification
+## 5) One icon everywhere
 
-- **Full gate**: `./gradlew testDebugUnitTest test lintDebug assembleDebug` —
-  **340 tests, 0 failures, lint 0 errors / 43 warnings**, exactly matching the 1.0.6 baseline with no
-  new warning.
-- **Installed on a real device** (SM‑N976V, Android 12) as an upgrade over 1.0.6 via `adb install -r`,
-  with the owner's permission: no uninstall, no data loss, `firstInstallTime` unchanged.
-- **Badge migration verified live**: the device carried `status_bar_badge_style=UNDER` chosen by the
-  owner, and the upgrade **left it alone** — as required. The diagnostic was read from the device and
-  then removed from the source; the final APK is confirmed not to contain it.
-- **Five tabs on a real screen**: Arabic labels fit whole, without truncation or auto-shrinking, and
-  the order mirrors correctly in English (Home · Apps · Guard · History · Settings).
-- **Navigation**: every row opens its screen, and back returns to Settings (not Home) with the tab
-  still selected.
-- **Shortcuts**: `mizan://budget` opens "Budget and cycle" directly after the route reshuffle.
-- **Language**: switching to English flipped the direction and the tab order and recreated the
-  activity; switching back to Arabic did the same.
-- **`BudgetViewModel`**: the outer `combine` was removed, so `uiState` was checked to still emit after
-  each budget change — by enabling a daily budget and watching the switch update immediately on the
-  device.
-- **"About Mizan"** after the language card was pulled out: identity, principles and the guide are
-  intact, and the language card is gone.
-- **No `INTERNET` permission** and no new permission: `aapt2 dump permissions` shows the same eight.
-- Signing: the same certificate as every 1.0.x release, valid v2 signature.
+| Where | Before | After |
+|---|---|---|
+| Launcher | the balance scale | the ring, two arrows and pearl, cyan on near-black |
+| Status bar | two arrows (Material `swap_vert`) | the same mark |
+| Quick Settings tile | labelled **"Home"** | labelled **"Mizan"**, with the mark |
 
-## Install
+The adaptive icon and the Android 13 monochrome layer come from the owner's brand export, and the
+old density PNGs are gone (minSdk 26 means the adaptive icon is the only one needed).
 
-Installs over 1.0.0 – 1.0.6 directly, with no uninstall and no loss of measurements.
+---
 
-```text
-APK  SHA-256 : 60488353bb7264abae370eff7bc749fb67db1aed2df63322eb3594806f234720
-Signing cert : 9af970c1494188a2485e5a31dad8f5e020a86a742c574165df03e5fbfc25dd1d
-versionCode 8 · versionName 1.1.0 · minSdk 26 · targetSdk 36 · 2,696,288 bytes
+## Upgrading from 1.1.0
+
+Your old list was a **block** list. Copying it into an allow list would invert it into "allow only
+the apps I used to block" — that is, block everything else. So it is inverted on upgrade:
+
+```
+allowed in "General" = managed apps − previously blocked
 ```
 
-## Not verified
+A fresh install starts with the default messaging app and browser — **only those that hold
+internet permission**, because the others never enter the tunnel anyway.
 
-- **The fresh-install path was not observed**: testing "a new install opens on unit-under-the-figure"
-  requires clearing app data, which the project rules forbid. What *was* verified is the half that
-  matters: **an existing install keeps its choice**.
-- **360dp width was not tested**: the device used is 411dp. Labels fit there, but narrower phones may
-  shrink the tab text. The ready fallback is shortening "الإعدادات" to "إعدادات".
-- **Not tested on Android 10 / SQLite 3.22** (the S9); nothing in this release touches the database,
-  so the risk is theoretical.
-- **`screenshots/` were not updated**: every published shot is still from 1.0.3 and shows neither the
-  new Settings nor the new bar. They need re-shooting before the site or the store page is updated.
-- **The Samsung hint card was not seen on a Samsung device that actually hides icons**: the card
-  renders, but the condition it addresses was not simulated.
+**A behaviour that changed and is worth knowing:** if you leave the active list empty and switch
+protection on, everything is blocked — the browser included. That is deliberate, and the create
+sheet says it before you create one.
+
+## Numbers
+
+- **365 unit tests, 0 failures.**
+- **lint: 0 errors, 35 warnings** (1.1.0 baseline: 43).
+- Package size: 2.88 MB (was 2.70) — the difference is the new launcher icon set.
+
+## What did not change
+
+Daily measurement, budget and cycle, history, local backup, the status-bar badge, language and
+notifications: all as they were.
+
+## Known issues
+
+- The network card on **Home** still shows "metered / unmetered". It no longer means anything to
+  the guard and will be removed with the Home update.
+- Store screenshots have not been refreshed for this release.

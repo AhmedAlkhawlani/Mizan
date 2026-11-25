@@ -32,7 +32,7 @@ Everything happens on the device. Mizan holds no Internet permission, sends no f
 - **A clear history:** a stacked chart of the last seven days and the 24 hours of today, with partial days labelled, plus CSV export.
 - **Per-app usage:** every app in three windows, with a daily detail chart and a mobile/Wi-Fi split.
 - **Budgets and alerts:** a daily or monthly cap for the device and for each app, in MB or GB, with one alert at 80% and one at 100% that stays until you tap “OK”.
-- **Optional protection:** block chosen apps from the network through a local VpnService tunnel, with no root, and automatic allowance on unmetered networks.
+- **Optional protection:** allow lists you create and name yourself, with one default list. Everything outside the active list is blocked through a local VpnService tunnel, with no root, on every network alike.
 - **Billing cycle:** start the month on the day your plan does (1–28).
 
 **Privacy first:** no analytics, no ads, no outside connection. Measurements and limits stay in a local database, and cloud backup is disabled for them.

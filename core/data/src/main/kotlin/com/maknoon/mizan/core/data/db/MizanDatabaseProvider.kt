@@ -41,6 +41,4 @@ object MizanDatabaseProvider {
     fun deviceUsageDao(context: Context): DeviceUsageDao = get(context).deviceUsageDao()
 
     fun budgetDao(context: Context): BudgetDao = get(context).budgetDao()
-
-    fun networkProfileDao(context: Context): NetworkProfileDao = get(context).networkProfileDao()
 }

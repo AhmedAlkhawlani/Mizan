@@ -7,8 +7,8 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
-import com.maknoon.mizan.core.data.network.NetworkProfilesRepository
 import com.maknoon.mizan.core.domain.network.NetworkSnapshot
+import com.maknoon.mizan.core.domain.network.toResolvedNetwork
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.platform.network.AndroidNetworkStateSource
 import kotlinx.coroutines.CoroutineScope
@@ -37,7 +37,6 @@ object ResolvedNetworkHolder {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
     private var source: AndroidNetworkStateSource? = null
-    private var profiles: NetworkProfilesRepository? = null
     private var connectivity: ConnectivityManager? = null
 
     @Volatile
@@ -63,7 +62,6 @@ object ResolvedNetworkHolder {
         if (source != null) return
         val app = context.applicationContext
         source = AndroidNetworkStateSource(app)
-        profiles = NetworkProfilesRepository(MizanDatabaseProvider.networkProfileDao(app))
         connectivity = app.getSystemService(ConnectivityManager::class.java)
         connectivity?.registerNetworkCallback(request, callback)
         refresh()
@@ -84,8 +82,7 @@ object ResolvedNetworkHolder {
     }
 
     private fun resolve(snapshot: NetworkSnapshot) {
-        val repository = profiles ?: return
-        scope.launch { _state.value = repository.resolve(snapshot) }
+        _state.value = snapshot.toResolvedNetwork()
     }
 
     private fun snapshotOrNull(): NetworkSnapshot? =

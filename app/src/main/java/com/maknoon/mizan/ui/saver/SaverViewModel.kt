@@ -7,7 +7,6 @@ import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.FirewallList
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
-import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.data.db.AppUsageDao
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
 import com.maknoon.mizan.core.domain.usage.GuardFilter
@@ -21,7 +20,6 @@ import com.maknoon.mizan.saver.SaverControl
 import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.saver.SaverPause
 import com.maknoon.mizan.saver.SaverStateHolder
-import com.maknoon.mizan.saver.SaverTrafficHolder
 import java.util.LinkedHashSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -72,7 +70,6 @@ data class SaverUiState(
     /** Why the service is on without a tunnel; [SaverPause.NONE] while one is up. */
     val pause: SaverPause = SaverPause.NONE,
     val network: ResolvedNetwork? = null,
-    val blockedTraffic: BlockedTrafficSnapshot = BlockedTrafficSnapshot(),
     /** The lists the operator created, and the one being enforced. */
     val lists: List<FirewallList> = emptyList(),
     val activeListId: String = FirewallList.DEFAULT_LIST_ID,
@@ -117,7 +114,6 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
 
     private data class GuardContext(
         val network: ResolvedNetwork?,
-        val traffic: BlockedTrafficSnapshot,
         val list: FirewallList,
         val lists: List<FirewallList>,
         val otherVpn: Boolean,
@@ -125,12 +121,11 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
 
     private val guardContext = combine(
         ResolvedNetworkHolder.state,
-        SaverTrafficHolder.snapshot,
         settings.activeFirewallList,
         settings.firewallLists,
         otherVpnActive,
-    ) { resolved, traffic, list, lists, otherVpn ->
-        GuardContext(resolved, traffic, list, lists, otherVpn)
+    ) { resolved, list, lists, otherVpn ->
+        GuardContext(resolved, list, lists, otherVpn)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -186,7 +181,6 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             failure = runtime.failure,
             pause = runtime.pause,
             network = guard.network,
-            blockedTraffic = guard.traffic,
             lists = guard.lists,
             activeListId = guard.list.id,
             anotherVpnActive = guard.otherVpn,

@@ -88,7 +88,6 @@ import com.maknoon.mizan.core.domain.format.isolateFirstStrong
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.FirewallList
-import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
 import com.maknoon.mizan.core.domain.usage.GuardFilter
 import com.maknoon.mizan.core.domain.usage.GuardSort
 import com.maknoon.mizan.saver.OtherVpnDetector
@@ -436,7 +435,6 @@ internal fun SaverContent(
                 )
             }
             item { NetworkCard(uiState = uiState) }
-            item { TrafficCard(uiState = uiState) }
 
             if (uiState.appsLoading) {
                 item {
@@ -872,13 +870,6 @@ private fun NetworkCard(
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
                 )
-                network.profile?.let { profile ->
-                    Text(
-                        text = stringResource(R.string.saver_profile_label, profile.name),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
                 if (network.roaming) {
                     Text(
                         text = stringResource(R.string.saver_network_roaming),
@@ -937,161 +928,6 @@ private fun BehaviorLine(text: String, color: Color, modifier: Modifier = Modifi
         color = color,
         modifier = modifier,
     )
-}
-
-@Composable
-private fun TrafficCard(
-    uiState: SaverUiState,
-    modifier: Modifier = Modifier,
-) {
-    val snapshot = uiState.blockedTraffic
-    val rows = remember(snapshot, uiState.apps) { trafficRows(snapshot, uiState.apps) }
-
-    GuardCard(modifier = modifier) {
-        Text(
-            text = stringResource(R.string.saver_traffic_title),
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.semantics { heading() },
-        )
-        if (snapshot.totalPackets == 0L) {
-            Text(
-                text = stringResource(R.string.saver_traffic_empty),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        } else {
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                StatBox(
-                    label = stringResource(R.string.saver_traffic_packets_label),
-                    value = snapshot.totalPackets.toString(),
-                    color = MaterialTheme.colorScheme.secondary,
-                    modifier = Modifier.weight(1f),
-                )
-                StatBox(
-                    label = stringResource(R.string.saver_traffic_bytes_label),
-                    value = ByteFormatter.data(snapshot.totalBytes),
-                    color = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.weight(1f),
-                )
-            }
-            rows.forEach { row -> TrafficRowItem(row = row) }
-            if (snapshot.unknown.packets > 0) {
-                TrafficRowItem(
-                    row = TrafficRow(
-                        packageName = null,
-                        label = stringResource(R.string.saver_traffic_unknown),
-                        packets = snapshot.unknown.packets,
-                        bytes = snapshot.unknown.bytes,
-                    ),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun StatBox(
-    label: String,
-    value: String,
-    color: Color,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
-            .background(color.copy(alpha = 0.09f))
-            .border(
-                width = 1.dp,
-                color = color.copy(alpha = 0.20f),
-                shape = RoundedCornerShape(14.dp),
-            )
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-            text = value,
-            style = MaterialTheme.typography.headlineSmall
-                .copy(textDirection = TextDirection.Ltr),
-            color = color,
-        )
-    }
-}
-
-private data class TrafficRow(
-    val packageName: String?,
-    val label: String,
-    val packets: Long,
-    val bytes: Long,
-)
-
-private fun trafficRows(
-    snapshot: BlockedTrafficSnapshot,
-    apps: List<SaverApp>,
-): List<TrafficRow> {
-    val labels = apps.associate { it.packageName to it.label }
-    return snapshot.perPackage.entries
-        .sortedByDescending { it.value.bytes }
-        .map { (packageName, count) ->
-            TrafficRow(
-                packageName = packageName,
-                label = labels[packageName] ?: packageName,
-                packets = count.packets,
-                bytes = count.bytes,
-            )
-        }
-}
-
-@Composable
-private fun TrafficRowItem(row: TrafficRow, modifier: Modifier = Modifier) {
-    Row(
-        modifier = modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(MaterialTheme.colorScheme.onSurface.copy(alpha = 0.03f))
-            .border(
-                width = 1.dp,
-                color = MaterialTheme.colorScheme.outline,
-                shape = RoundedCornerShape(12.dp),
-            )
-            .padding(horizontal = 10.dp, vertical = 8.dp),
-        horizontalArrangement = Arrangement.spacedBy(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        val packageName = row.packageName
-        if (packageName != null) {
-            AppIcon(packageName = packageName)
-        } else {
-            Icon(
-                painter = painterResource(R.drawable.ic_apps),
-                contentDescription = null,
-                modifier = Modifier.size(40.dp),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Column(modifier = Modifier.weight(1f)) {
-            Text(
-                text = isolateFirstStrong(row.label),
-                style = MaterialTheme.typography.bodyMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = stringResource(
-                    R.string.saver_traffic_row,
-                    row.packets,
-                    ByteFormatter.data(row.bytes),
-                ),
-                style = MaterialTheme.typography.bodySmall
-                    .copy(textDirection = TextDirection.Ltr),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-    }
 }
 
 @Composable
@@ -1789,9 +1625,7 @@ private fun SaverConsentPreview() {
                 network = ResolvedNetwork(
                     connected = true,
                     transport = NetworkTransport.WIFI,
-                    metered = true,
                     roaming = false,
-                    profile = null,
                 ),
             ),
             consentGranted = false,
@@ -1823,21 +1657,7 @@ private fun SaverActivePreview() {
                 network = ResolvedNetwork(
                     connected = true,
                     transport = NetworkTransport.WIFI,
-                    metered = true,
                     roaming = false,
-                    profile = null,
-                ),
-                blockedTraffic = BlockedTrafficSnapshot(
-                    perPackage = mapOf(
-                        "com.example.video" to com.maknoon.mizan.core.domain.saver.TrafficCount(
-                            packets = 82,
-                            bytes = 5_518,
-                        ),
-                    ),
-                    unknown = com.maknoon.mizan.core.domain.saver.TrafficCount(
-                        packets = 3,
-                        bytes = 210,
-                    ),
                 ),
             ),
             consentGranted = true,

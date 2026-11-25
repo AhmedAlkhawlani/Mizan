@@ -3,7 +3,6 @@ package com.maknoon.mizan.core.data.db
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
-import com.maknoon.mizan.core.domain.network.NetworkProfile
 import com.maknoon.mizan.core.domain.network.NetworkTransport
 
 /**
@@ -26,26 +25,4 @@ data class NetworkProfileEntity(
     val monthlyBudgetBytes: Long?,
     val blockedPackages: List<String>,
     val createdAt: Long,
-)
-
-fun NetworkProfileEntity.toDomain(): NetworkProfile = NetworkProfile(
-    id = id,
-    name = name,
-    transport = transport,
-    systemMetered = systemMetered,
-    metered = metered,
-    monthlyBudgetBytes = monthlyBudgetBytes,
-    blockedPackages = blockedPackages,
-    createdAt = createdAt,
-)
-
-fun NetworkProfile.toEntity(): NetworkProfileEntity = NetworkProfileEntity(
-    id = id,
-    name = name,
-    transport = transport,
-    systemMetered = systemMetered,
-    metered = metered,
-    monthlyBudgetBytes = monthlyBudgetBytes,
-    blockedPackages = blockedPackages,
-    createdAt = createdAt,
 )

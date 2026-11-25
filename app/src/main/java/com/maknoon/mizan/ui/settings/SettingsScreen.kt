@@ -129,13 +129,6 @@ fun SettingsScreen(
                 SettingsGroup(title = stringResource(R.string.settings_section_soon)) {
                     SettingsRow(
                         icon = R.drawable.ic_settings,
-                        title = stringResource(R.string.settings_row_profiles_title),
-                        subtitle = stringResource(R.string.settings_row_profiles_subtitle),
-                        onClick = null,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsRow(
-                        icon = R.drawable.ic_settings,
                         title = stringResource(R.string.settings_row_quiet_title),
                         subtitle = stringResource(R.string.settings_row_quiet_subtitle),
                         onClick = null,

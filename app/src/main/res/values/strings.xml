@@ -105,7 +105,6 @@
     <string name="saver_network_reading">جارٍ قراءة الشبكة…</string>
     <string name="saver_network_disconnected">غير متصل</string>
     <string name="saver_network_roaming">تجوال</string>
-    <string name="saver_profile_label">ملف التعريف: %1$s</string>
     <string name="saver_transport_wifi">Wi‑Fi</string>
     <string name="saver_transport_cellular">خلوي</string>
     <string name="saver_transport_ethernet">إيثرنت</string>
@@ -128,12 +127,6 @@
     <string name="list_delete_confirm">حذف</string>
     <string name="saver_behavior_in_scope">التطبيقات المحظورة لا تستطيع الوصول إلى الشبكة الآن.</string>
     <string name="saver_behavior_disconnected">لا اتصال — لا شيء يُحجب.</string>
-    <string name="saver_traffic_title">المحاولات المحجوبة</string>
-    <string name="saver_traffic_empty">لم تُحجب أي حزمة بعد. ستظهر هنا محاولات التطبيقات المحظورة.</string>
-    <string name="saver_traffic_packets_label">حزم محجوبة</string>
-    <string name="saver_traffic_bytes_label">بايتات محجوبة</string>
-    <string name="saver_traffic_unknown">غير منسوب</string>
-    <string name="saver_traffic_row">%1$d حزمة · %2$s</string>
     <string name="saver_apps_section_title">التطبيقات</string>
     <string name="saver_apps_counts">محظور %1$d · مسموح %2$d</string>
     <string name="saver_apps_tag_blocked">محظور</string>
@@ -285,8 +278,6 @@
     <string name="settings_row_about_subtitle">الهوية والخصوصية وفريق مَكْنُون</string>
     <string name="settings_row_help_title">دليل الاستخدام</string>
     <string name="settings_row_help_subtitle">ماذا تعني كل شاشة وكل رقم</string>
-    <string name="settings_row_profiles_title">ملفات الشبكات</string>
-    <string name="settings_row_profiles_subtitle">قواعد مختلفة لكل نوع اتصال</string>
     <string name="settings_row_quiet_title">أوقات الهدوء</string>
     <string name="settings_row_quiet_subtitle">كتم التنبيهات في ساعات محددة</string>
     <string name="settings_row_backup_title">نسخ احتياطي واستيراد</string>

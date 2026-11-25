@@ -103,7 +103,6 @@
     <string name="saver_network_reading">Reading the network…</string>
     <string name="saver_network_disconnected">Disconnected</string>
     <string name="saver_network_roaming">Roaming</string>
-    <string name="saver_profile_label">Profile: %1$s</string>
     <string name="saver_transport_wifi">Wi‑Fi</string>
     <string name="saver_transport_cellular">Mobile</string>
     <string name="saver_transport_ethernet">Ethernet</string>
@@ -126,12 +125,6 @@
     <string name="list_delete_confirm">Delete</string>
     <string name="saver_behavior_in_scope">Blocked apps cannot reach the network right now.</string>
     <string name="saver_behavior_disconnected">No connection — nothing is blocked.</string>
-    <string name="saver_traffic_title">Blocked attempts</string>
-    <string name="saver_traffic_empty">No packets blocked yet. Blocked app attempts will appear here.</string>
-    <string name="saver_traffic_packets_label">Packets blocked</string>
-    <string name="saver_traffic_bytes_label">Bytes blocked</string>
-    <string name="saver_traffic_unknown">Unattributed</string>
-    <string name="saver_traffic_row">%1$d pkts · %2$s</string>
     <string name="saver_apps_section_title">Apps</string>
     <string name="saver_apps_counts">Blocked %1$d · Allowed %2$d</string>
     <string name="saver_apps_tag_blocked">Blocked</string>
@@ -266,8 +259,6 @@
     <string name="settings_row_about_subtitle">Identity, privacy and the Maknoon Team</string>
     <string name="settings_row_help_title">User guide</string>
     <string name="settings_row_help_subtitle">What every screen and figure means</string>
-    <string name="settings_row_profiles_title">Network profiles</string>
-    <string name="settings_row_profiles_subtitle">Different rules for each kind of connection</string>
     <string name="settings_row_quiet_title">Quiet hours</string>
     <string name="settings_row_quiet_subtitle">Mute alerts during chosen hours</string>
     <string name="settings_row_backup_title">Backup and restore</string>

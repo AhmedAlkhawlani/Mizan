@@ -39,6 +39,25 @@ jobs:
       - name: Verify
         run: ./gradlew --no-daemon testDebugUnitTest test lintDebug assembleDebug
 
+      # The promise the whole project rests on: no INTERNET, so nothing can leave the device.
+      # Checked on the built APK rather than the source, because a library can merge one in.
+      - name: No INTERNET permission
+        run: |
+          set -euo pipefail
+          BUILD_TOOLS="$ANDROID_HOME/build-tools/$(ls "$ANDROID_HOME/build-tools" | sort -V | tail -1)"
+          PERMISSIONS="$("$BUILD_TOOLS/aapt2" dump permissions app/build/outputs/apk/debug/app-debug.apk)"
+          echo "$PERMISSIONS"
+          if grep -q "android.permission.INTERNET" <<<"$PERMISSIONS"; then
+            echo "::error::the APK requests android.permission.INTERNET; Mizan must never reach a server"
+            exit 1
+          fi
+
+      # R8 runs here, not only on the release machine: shrinking is where the reflection-based
+      # failures appear, and they should surface on every push. Unsigned is expected — there is
+      # no keystore in CI, and F-Droid signs its own build.
+      - name: Build release (unsigned)
+        run: ./gradlew --no-daemon assembleRelease
+
       - name: Upload debug APK
         if: success()
         uses: actions/upload-artifact@v4

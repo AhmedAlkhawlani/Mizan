@@ -69,8 +69,6 @@ class FirewallListTest {
     private fun network(connected: Boolean) = ResolvedNetwork(
         connected = connected,
         transport = NetworkTransport.WIFI,
-        metered = false,
         roaming = false,
-        profile = null,
     )
 }

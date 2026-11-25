@@ -18,9 +18,7 @@ import android.net.VpnService
 import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.os.Process
-import android.os.SystemClock
 import android.util.Log
-import android.util.SparseArray
 import androidx.core.app.ServiceCompat
 import androidx.core.content.ContextCompat
 import androidx.core.util.size
@@ -29,19 +27,12 @@ import com.maknoon.mizan.MainActivity
 import com.maknoon.mizan.R
 import com.maknoon.mizan.app.AppLanguage
 import com.maknoon.mizan.core.data.db.MizanDatabaseProvider
-import com.maknoon.mizan.core.data.network.NetworkProfilesRepository
 import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.domain.saver.initialAllowList
 import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
-import com.maknoon.mizan.core.domain.saver.BlockedTrafficSnapshot
-import com.maknoon.mizan.core.domain.saver.ParsedIpPacket
-import com.maknoon.mizan.core.domain.saver.count
-import com.maknoon.mizan.core.domain.saver.BlockedTrafficAccumulator
-import com.maknoon.mizan.core.domain.saver.FlowOwnerCache
-import com.maknoon.mizan.core.domain.saver.IpPacketFields
+import com.maknoon.mizan.core.domain.network.toResolvedNetwork
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
-import com.maknoon.mizan.core.domain.saver.parseIpPacketInto
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
 import com.maknoon.mizan.core.domain.saver.shouldBlockTraffic
 import com.maknoon.mizan.core.domain.usage.InstalledApp
@@ -49,8 +40,6 @@ import com.maknoon.mizan.core.platform.network.AndroidNetworkStateSource
 import com.maknoon.mizan.core.platform.usage.AndroidInstalledAppsSource
 import java.io.FileInputStream
 import java.io.IOException
-import java.net.InetAddress
-import java.net.InetSocketAddress
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -80,9 +69,6 @@ class MizanVpnService : VpnService() {
 
     private val connectivityManager by lazy { getSystemService(ConnectivityManager::class.java) }
 
-    private val networkProfiles by lazy {
-        NetworkProfilesRepository(MizanDatabaseProvider.networkProfileDao(this))
-    }
 
     /**
      * Observes only the physical transports. The VPN network itself is excluded, otherwise its
@@ -137,39 +123,14 @@ class MizanVpnService : VpnService() {
     @Volatile
     private var generation = 0
 
-    /** Owner lookups already spent in the current second, and when that second started. */
-    @Volatile
-    private var lookupWindowStart = 0L
-
-    @Volatile
-    private var lookupsLeft = 0
-
-    private fun resetLookupBudget(now: Long) {
-        lookupWindowStart = now
-        lookupsLeft = OWNER_LOOKUPS_PER_SECOND
-    }
-
     /** The last metered decision, so a network callback rebuilds only when it flips. */
     @Volatile
     private var blocking = false
-
-    /**
-     * The blocked attempts counted for this service session. It survives a selection change
-     * (reload), which rebuilds the tunnel but not the counter; only a fresh service resets it.
-     */
-    private val trafficAccumulator = BlockedTrafficAccumulator()
-
-    /** What the screen reads; rebuilt only on the publish tick, never per packet. */
-    @Volatile
-    private var trafficSnapshot = BlockedTrafficSnapshot()
 
     override fun onCreate() {
         super.onCreate()
         SaverNotifications.createChannel(this, notificationManager)
         SaverStateHolder.publish(SaverState(serviceRunning = true))
-        trafficAccumulator.reset()
-        trafficSnapshot = BlockedTrafficSnapshot()
-        SaverTrafficHolder.reset()
         startForegroundNotification(
             SaverNotifications.startingNotification(this, openIntent, stopIntent),
         )
@@ -190,6 +151,10 @@ class MizanVpnService : VpnService() {
     private val packageWatcher = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
             if (intent?.action != Intent.ACTION_PACKAGE_ADDED) return
+            // Only when this tunnel is the one actually carrying traffic. If another VPN holds
+            // the slot, rebuilding here would ask for it back — the silent takeover 1.0.6
+            // removed — so a new install waits until the operator brings protection back.
+            if (!SaverStateHolder.state.value.active) return
             scope.launch { reload() }
         }
     }
@@ -319,8 +284,6 @@ class MizanVpnService : VpnService() {
             fail(currentGeneration, SaverFailure.NO_APPS)
             return
         }
-        val attribution = buildUidAttribution(installed, plan.packageNames)
-
         val builder = Builder()
             .setSession(AppLanguage.localized(this).getString(R.string.saver_vpn_session))
             .setMtu(VPN_MTU)
@@ -370,13 +333,11 @@ class MizanVpnService : VpnService() {
             SaverState(serviceRunning = true, active = true, blockedCount = admitted),
         )
         refreshNotification(admitted)
-        startReading(established, attribution)
+        startReading(established)
     }
 
-    private suspend fun resolveNetwork(): ResolvedNetwork {
-        val snapshot = AndroidNetworkStateSource(this).snapshot()
-        return networkProfiles.resolve(snapshot)
-    }
+    private suspend fun resolveNetwork(): ResolvedNetwork =
+        AndroidNetworkStateSource(this).snapshot().toResolvedNetwork()
 
     private fun onNetworkChanged() {
         scope.launch {
@@ -395,157 +356,28 @@ class MizanVpnService : VpnService() {
     }
 
     /**
-     * Drops every packet the admitted apps send and counts it per app for phase 6.3.
+     * Drains the tunnel and throws the packets away.
      *
-     * Reading (rather than merely leaving the TUN unread) keeps the interface flowing. Each read
-     * returns one packet, which is parsed and attributed through [ConnectivityManager
-     * .getConnectionOwnerUid]; the snapshot is published at most every [PUBLISH_INTERVAL_MILLIS]
-     * so the Guard screen does not get a StateFlow write per packet.
+     * Reading is what makes the interface drop traffic: the tunnel has no route out, so a packet
+     * that is read and discarded is a packet the app never gets an answer to. Nothing here looks
+     * inside the packet — no header parsing, no `getConnectionOwnerUid`, no per-app counters.
+     * Those were built for a screen nobody asked for, and they were the most expensive thing the
+     * service did: every blocked app retrying while the phone was offline opened a new source
+     * port, so each packet was a cache miss and each miss a binder round-trip to system_server.
      */
-    private fun startReading(
-        established: ParcelFileDescriptor,
-        attribution: SparseArray<String?>,
-    ) {
+    private fun startReading(established: ParcelFileDescriptor) {
         readJob?.cancel()
-        readJob = scope.launch {
-            val packets = ByteArray(MAX_PACKET_SIZE)
+        readJob = scope.launch(Dispatchers.IO) {
+            val buffer = ByteArray(READ_BUFFER_SIZE)
             val input = FileInputStream(established.fileDescriptor)
-            val fields = IpPacketFields()
-            val owners = FlowOwnerCache(FLOW_CACHE_MAX)
-            var lastPublish = SystemClock.elapsedRealtime()
-            resetLookupBudget(lastPublish)
             try {
                 while (isActive) {
-                    val length = input.read(packets)
-                    if (length < 0) break
-                    val now = SystemClock.elapsedRealtime()
-                    if (parseIpPacketInto(packets, length, fields)) {
-                        val owner = if (fields.sourcePort < 0) {
-                            0
-                        } else {
-                            resolveOwner(packets, fields, owners, now)
-                        }
-                        trafficAccumulator.add(
-                            if (owner > 0) attribution.get(owner) else null,
-                            fields.byteCount,
-                        )
-                    } else {
-                        trafficAccumulator.add(null, length)
-                    }
-                    if (now - lastPublish >= PUBLISH_INTERVAL_MILLIS) {
-                        trafficSnapshot = trafficAccumulator.snapshot()
-                        SaverTrafficHolder.publish(trafficSnapshot)
-                        lastPublish = now
-                    }
+                    if (input.read(buffer) < 0) break
                 }
             } catch (e: IOException) {
                 // Closing the descriptor is how a stop or reload unblocks this read.
-            } finally {
-                trafficSnapshot = trafficAccumulator.snapshot()
-                SaverTrafficHolder.publish(trafficSnapshot)
-                Log.i(TAG, "blocked: packets=${trafficSnapshot.totalPackets} " +
-                    "bytes=${trafficSnapshot.totalBytes} " +
-                    "perApp=${trafficSnapshot.perPackage} unknown=${trafficSnapshot.unknown}")
             }
         }
-    }
-
-    /**
-     * Builds a uid → package map for the admitted apps. A uid shared by more than one
-     * internet-capable app maps to null: the tunnel operates per uid, so those packets cannot be
-     * attributed to a single package and are counted as unknown instead of being guessed.
-     */
-    private fun buildUidAttribution(
-        installed: List<InstalledApp>,
-        admitted: List<String>,
-    ): SparseArray<String?> {
-        val admittedSet = admitted.toHashSet()
-        val uidToPackage = SparseArray<String>()
-        val uidCount = HashMap<Int, Int>()
-        for (app in installed) {
-            uidCount[app.uid] = (uidCount[app.uid] ?: 0) + 1
-            if (app.packageName in admittedSet) uidToPackage.put(app.uid, app.packageName)
-        }
-        // SparseArray rather than Map: the read loop looks this up once per packet, and a Map<Int, …>
-        // would box a fresh Integer every time.
-        return SparseArray<String?>(uidToPackage.size).apply {
-            for (i in 0 until uidToPackage.size) {
-                val uid = uidToPackage.keyAt(i)
-                put(uid, if (uidCount[uid] == 1) uidToPackage.valueAt(i) else null)
-            }
-        }
-    }
-
-    /**
-     * The owning uid for this packet, or 0 when it is unknown.
-     *
-     * [allowed] is the per-second budget for the platform call: every blocked app retrying while
-     * the phone is offline opens a new source port, so each packet is a cache miss and each miss
-     * is a binder round-trip to system_server. Attribution is a display detail; a phone that
-     * answers is not. Past the budget the packet is counted as unknown instead of guessed.
-     */
-    private fun resolveOwner(
-        bytes: ByteArray,
-        fields: IpPacketFields,
-        owners: FlowOwnerCache,
-        now: Long,
-    ): Int {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return 0
-        val key = flowKey(bytes, fields)
-        val cached = owners.get(key)
-        if (cached != 0) return cached
-        if (now - lookupWindowStart >= 1_000L) resetLookupBudget(now)
-        if (lookupsLeft <= 0) return 0
-        lookupsLeft--
-        val uid = runCatching {
-            connectivityManager.getConnectionOwnerUid(
-                fields.protocol,
-                InetSocketAddress(
-                    InetAddress.getByAddress(
-                        bytes.copyOfRange(
-                            fields.sourceOffset,
-                            fields.sourceOffset + fields.addressLength,
-                        ),
-                    ),
-                    fields.sourcePort,
-                ),
-                InetSocketAddress(
-                    InetAddress.getByAddress(
-                        bytes.copyOfRange(
-                            fields.destinationOffset,
-                            fields.destinationOffset + fields.addressLength,
-                        ),
-                    ),
-                    fields.destinationPort,
-                ),
-            )
-        }.getOrDefault(Process.INVALID_UID)
-        if (uid == Process.INVALID_UID || uid == 0) return 0
-        owners.put(key, uid)
-        return uid
-    }
-
-    /**
-     * A 64-bit fingerprint of the five-tuple, built without allocating an address or a string:
-     * the loop that calls this runs thousands of times a second.
-     */
-    private fun flowKey(bytes: ByteArray, fields: IpPacketFields): Long {
-        var hash = FNV_OFFSET
-        hash = (hash xor fields.protocol.toLong()) * FNV_PRIME
-        for (i in 0 until fields.addressLength) {
-            hash = (hash xor bytes[fields.sourceOffset + i].toLong()) * FNV_PRIME
-        }
-        hash = (hash xor fields.sourcePort.toLong()) * FNV_PRIME
-        for (i in 0 until fields.addressLength) {
-            hash = (hash xor bytes[fields.destinationOffset + i].toLong()) * FNV_PRIME
-        }
-        return (hash xor fields.destinationPort.toLong()) * FNV_PRIME
-    }
-
-    private fun flowKey(packet: ParsedIpPacket): String {
-        val source = InetAddress.getByAddress(packet.sourceAddress).hostAddress
-        val destination = InetAddress.getByAddress(packet.destinationAddress).hostAddress
-        return "${packet.protocol}|$source|${packet.sourcePort}|$destination|${packet.destinationPort}"
     }
 
     private fun closeTunnel() {
@@ -598,14 +430,8 @@ class MizanVpnService : VpnService() {
         const val VPN_IPV4_DNS = "10.111.222.2"
         const val VPN_IPV6_ADDRESS = "fd00:6d69:7a61:6e::1"
         const val VPN_IPV6_DNS = "fd00:6d69:7a61:6e::2"
-        const val MAX_PACKET_SIZE = 65_535
-        const val PUBLISH_INTERVAL_MILLIS = 500L
-        const val FLOW_CACHE_MAX = 4_096
-
-        /** Owner lookups allowed per second; beyond this a packet counts as unknown. */
-        const val OWNER_LOOKUPS_PER_SECOND = 400
-        const val FNV_OFFSET = -0x340d631b7bdddcdbL
-        const val FNV_PRIME = 0x100000001b3L
+        /** One MTU plus room for a jumbo frame; the buffer is reused for the whole session. */
+        const val READ_BUFFER_SIZE = 65_535
         const val OPEN_REQUEST_CODE = 20
         const val STOP_REQUEST_CODE = 21
         const val TAG = "MizanVpn"

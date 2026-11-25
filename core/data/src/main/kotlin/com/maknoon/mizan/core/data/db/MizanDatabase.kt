@@ -30,8 +30,6 @@ abstract class MizanDatabase : RoomDatabase() {
 
     abstract fun alertEventDao(): AlertEventDao
 
-    abstract fun networkProfileDao(): NetworkProfileDao
-
     companion object {
         const val NAME = "mizan.db"
 

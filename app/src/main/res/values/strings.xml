@@ -438,4 +438,64 @@
     <string name="onboarding_finish">ابدأ الاستخدام</string>
     <string name="onboarding_skip">تخطّي الآن</string>
     <string name="onboarding_footer_note">يمكنك تغيير كل هذه الخيارات لاحقاً من داخل التطبيق.</string>
+
+    <!-- النافذة الذكية (docs/16 §2 · 8.1). -->
+    <string name="settings_section_guard">الحماية</string>
+    <string name="settings_row_smart_window_title">النافذة الذكية</string>
+    <string name="settings_row_smart_window_subtitle">خيارات فورية عند فتح تطبيق محجوب</string>
+
+    <string name="smart_window_title">النافذة الذكية</string>
+    <string name="smart_window_subtitle">ماذا يحدث عندما تفتح تطبيقاً أوقفه ميزان عن الشبكة</string>
+    <string name="smart_window_toggle_title">اسألني عند فتح تطبيق محجوب</string>
+    <string name="smart_window_toggle_body">تعمل فقط عندما تكون الحماية مفعّلة وشاشة الجهاز مضاءة. لا شيء يظهر في غير ذلك.</string>
+    <string name="smart_window_needs_guard">الحماية متوقفة الآن، فلن تظهر النافذة حتى تشغّلها.</string>
+
+    <string name="smart_window_overlay_granted_title">العرض فوق التطبيقات ممنوح</string>
+    <string name="smart_window_overlay_granted_body">تظهر البطاقة فوق التطبيق الذي فتحته، بلا خروج منه.</string>
+    <string name="smart_window_overlay_needed_title">النافذة تحتاج صلاحية العرض فوق التطبيقات</string>
+    <string name="smart_window_overlay_needed_body">بدونها يصل السؤال كإشعار عادي: الإجراءات نفسها، أعلى الشاشة بدل بطاقة فوق التطبيق.</string>
+    <string name="smart_window_overlay_action">منح الصلاحية</string>
+
+    <string name="smart_window_usage_needed_title">صلاحية «وصول الاستخدام» ناقصة</string>
+    <string name="smart_window_usage_needed_body">ميزان يسأل النظام عن التطبيق الذي في المقدمة. بلا هذه الصلاحية لا يستطيع المعرفة، فلا تظهر نافذة.</string>
+    <string name="smart_window_usage_action">فتح إعدادات الوصول</string>
+    <string name="smart_window_usage_granted">وصول الاستخدام ممنوح</string>
+    <string name="smart_window_usage_granted_body">ميزان يقرأ اسم التطبيق الأمامي فقط، لا محتواه ولا ما يعرضه.</string>
+
+    <string name="smart_window_duration_title">مدة السماح المؤقت</string>
+    <string name="smart_window_duration_body">يستخدمها زر «مؤقت» في الإشعار. البطاقة العائمة تعرض الخيارات الثلاثة دائماً.</string>
+
+    <string name="smart_window_privacy_title">ما لا تفعله</string>
+    <string name="smart_window_privacy_body">لا خدمة إتاحة، ولا قراءة لمحتوى الشاشة، ولا إرسال أي شيء. استعلام محلي كل ثانيتين أثناء إضاءة الشاشة فقط، يتوقف فور إطفائها.</string>
+
+    <string name="smart_window_blocked_now">محجوب الآن</string>
+    <string name="smart_window_offer_body">أوقفه ميزان عن الشبكة. ماذا تريد الآن؟</string>
+    <string name="smart_window_action_session">هذه الجلسة</string>
+    <string name="smart_window_session_note">يعود الحجب عند خروجك من التطبيق أو إطفاء الشاشة.</string>
+    <string name="smart_window_temporary_label">سماح مؤقت</string>
+    <string name="smart_window_minutes">%1$d د</string>
+    <string name="smart_window_action_permanent">إضافة دائمة</string>
+    <string name="smart_window_action_keep_blocked">إبقاء محجوباً</string>
+
+    <string name="smart_window_channel_prompt">تطبيق محجوب فُتح</string>
+    <string name="smart_window_channel_prompt_description">سؤال واحد عند فتح تطبيق أوقفه ميزان، بأربعة خيارات.</string>
+    <string name="smart_window_channel_temporary">استثناءات مؤقتة</string>
+    <string name="smart_window_channel_temporary_description">عدّاد تنازلي للاستثناء المؤقت، مع زر إنهاء.</string>
+    <string name="smart_window_channel_new_app">تطبيقات جديدة</string>
+    <string name="smart_window_channel_new_app_description">سؤال واحد عند تثبيت تطبيق جديد.</string>
+    <string name="smart_window_notification_title">%1$s محجوب الآن</string>
+    <string name="smart_window_notification_body">حماية ميزان تمنعه من الشبكة في «%1$s».</string>
+    <string name="smart_window_temporary_title">سماح مؤقت — %1$s</string>
+    <string name="smart_window_temporary_body">ينتهي وحده عند نهاية العدّاد.</string>
+    <string name="smart_window_temporary_end">إنهاء</string>
+    <string name="smart_window_new_app_title">تطبيق جديد: %1$s</string>
+    <string name="smart_window_new_app_body">يُحجب مثل كل تطبيق لم تسمّه. أتسمح له في «%1$s»؟</string>
+    <string name="smart_window_new_app_allow">سماح</string>
+    <string name="smart_window_new_app_deny">إبقاء محجوباً</string>
+
+    <string name="saver_exceptions_title">استثناءات نشطة</string>
+    <string name="saver_exceptions_body">تطبيقات سمحت لها مؤقتاً. تنتهي وحدها، أو أنهِها الآن.</string>
+    <string name="saver_exceptions_session">حتى الخروج من التطبيق</string>
+    <string name="saver_exceptions_until">حتى %1$s</string>
+    <string name="saver_exceptions_end">إنهاء</string>
 </resources>

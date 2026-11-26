@@ -413,4 +413,64 @@
     <string name="onboarding_finish">Start using Mizan</string>
     <string name="onboarding_skip">Skip for now</string>
     <string name="onboarding_footer_note">You can change all of these options later inside the app.</string>
+
+    <!-- The smart window (docs/16 §2, 8.1). -->
+    <string name="settings_section_guard">Protection</string>
+    <string name="settings_row_smart_window_title">Smart window</string>
+    <string name="settings_row_smart_window_subtitle">Instant options when a blocked app opens</string>
+
+    <string name="smart_window_title">Smart window</string>
+    <string name="smart_window_subtitle">What happens when you open an app Mizan has taken off the network</string>
+    <string name="smart_window_toggle_title">Ask me when a blocked app opens</string>
+    <string name="smart_window_toggle_body">Works only while protection is on and the screen is lit. Nothing appears otherwise.</string>
+    <string name="smart_window_needs_guard">Protection is off, so the window will not appear until you switch it on.</string>
+
+    <string name="smart_window_overlay_granted_title">Drawing over apps is allowed</string>
+    <string name="smart_window_overlay_granted_body">The card appears over the app you opened, without leaving it.</string>
+    <string name="smart_window_overlay_needed_title">The window needs the draw-over-apps permission</string>
+    <string name="smart_window_overlay_needed_body">Without it the question arrives as a normal notification: same actions, at the top of the screen instead of a card over the app.</string>
+    <string name="smart_window_overlay_action">Grant permission</string>
+
+    <string name="smart_window_usage_needed_title">Usage access is missing</string>
+    <string name="smart_window_usage_needed_body">Mizan asks the system which app is in front. Without this permission it cannot tell, and no window appears.</string>
+    <string name="smart_window_usage_action">Open access settings</string>
+    <string name="smart_window_usage_granted">Usage access granted</string>
+    <string name="smart_window_usage_granted_body">Mizan reads the name of the app in front, never its content or what it shows.</string>
+
+    <string name="smart_window_duration_title">Temporary duration</string>
+    <string name="smart_window_duration_body">Used by the single temporary action in the notification. The floating card always offers all three.</string>
+
+    <string name="smart_window_privacy_title">What it does not do</string>
+    <string name="smart_window_privacy_body">No accessibility service, no screen reading, nothing sent anywhere. One local query every two seconds while the screen is lit, stopping the moment it goes dark.</string>
+
+    <string name="smart_window_blocked_now">Blocked now</string>
+    <string name="smart_window_offer_body">Mizan took it off the network. What would you like?</string>
+    <string name="smart_window_action_session">This session</string>
+    <string name="smart_window_session_note">Blocking returns when you leave the app or the screen goes off.</string>
+    <string name="smart_window_temporary_label">Allow for</string>
+    <string name="smart_window_minutes">%1$d min</string>
+    <string name="smart_window_action_permanent">Add permanently</string>
+    <string name="smart_window_action_keep_blocked">Keep it blocked</string>
+
+    <string name="smart_window_channel_prompt">A blocked app was opened</string>
+    <string name="smart_window_channel_prompt_description">One question when an app Mizan blocked is opened, with four options.</string>
+    <string name="smart_window_channel_temporary">Temporary exceptions</string>
+    <string name="smart_window_channel_temporary_description">A countdown for a temporary exception, with an end action.</string>
+    <string name="smart_window_channel_new_app">New apps</string>
+    <string name="smart_window_channel_new_app_description">One question when an app is installed.</string>
+    <string name="smart_window_notification_title">%1$s is blocked now</string>
+    <string name="smart_window_notification_body">Mizan protection keeps it off the network in “%1$s”.</string>
+    <string name="smart_window_temporary_title">Temporary allow — %1$s</string>
+    <string name="smart_window_temporary_body">Ends on its own when the countdown reaches zero.</string>
+    <string name="smart_window_temporary_end">End</string>
+    <string name="smart_window_new_app_title">New app: %1$s</string>
+    <string name="smart_window_new_app_body">It is blocked like every app you have not named. Allow it in “%1$s”?</string>
+    <string name="smart_window_new_app_allow">Allow</string>
+    <string name="smart_window_new_app_deny">Keep it blocked</string>
+
+    <string name="saver_exceptions_title">Active exceptions</string>
+    <string name="saver_exceptions_body">Apps you allowed for a while. They end on their own, or end them now.</string>
+    <string name="saver_exceptions_session">Until you leave the app</string>
+    <string name="saver_exceptions_until">Until %1$s</string>
+    <string name="saver_exceptions_end">End</string>
 </resources>

@@ -20,6 +20,8 @@ import com.maknoon.mizan.saver.SaverControl
 import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.saver.SaverPause
 import com.maknoon.mizan.saver.SaverStateHolder
+import com.maknoon.mizan.saver.SmartWindowController
+import com.maknoon.mizan.saver.SmartWindowGrantsHolder
 import java.util.LinkedHashSet
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -53,6 +55,19 @@ data class UndoState(
     val removed: Int,
 )
 
+/**
+ * One admission the smart window granted, as the Guard screen shows it.
+ *
+ * [untilMillis] is null for a session, which has no fixed end: it lasts until the operator leaves
+ * the app or the screen goes off. The distinction is the whole reason the card exists — "allowed
+ * for a while" and "allowed until you leave" are different promises and read differently.
+ */
+data class SaverException(
+    val packageName: String,
+    val label: String,
+    val untilMillis: Long?,
+)
+
 data class SaverUiState(
     val enabled: Boolean = false,
     val blockedPackages: Set<String> = emptySet(),
@@ -83,6 +98,8 @@ data class SaverUiState(
      * silently evicting it. Only meaningful while [serviceRunning] is false.
      */
     val anotherVpnActive: Boolean = false,
+    /** Live smart-window admissions; empty unless the operator allowed something for a while. */
+    val exceptions: List<SaverException> = emptyList(),
 )
 
 /**
@@ -117,6 +134,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         val list: FirewallList,
         val lists: List<FirewallList>,
         val otherVpn: Boolean,
+        val admissions: Map<String, Long?>,
     )
 
     private val guardContext = combine(
@@ -124,8 +142,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         settings.activeFirewallList,
         settings.firewallLists,
         otherVpnActive,
-    ) { resolved, list, lists, otherVpn ->
-        GuardContext(resolved, list, lists, otherVpn)
+        SmartWindowGrantsHolder.visibleAdmissions,
+    ) { resolved, list, lists, otherVpn, admissions ->
+        GuardContext(resolved, list, lists, otherVpn, admissions)
     }
 
     val uiState: StateFlow<SaverUiState> = combine(
@@ -184,6 +203,7 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             lists = guard.lists,
             activeListId = guard.list.id,
             anotherVpnActive = guard.otherVpn,
+            exceptions = exceptionsOf(guard.admissions, list.apps),
         )
     }.stateIn(
         scope = viewModelScope,
@@ -287,6 +307,29 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
             settings.saveFirewallList(list.copy(packages = next))
             scheduleRuntimeApply()
         }
+    }
+
+    /**
+     * The admissions still in force, labelled from the list the screen already holds.
+     *
+     * One row per app, and the fixed deadline wins over "until you leave" when an app somehow holds
+     * both: the clock is the more useful of the two facts.
+     */
+    private fun exceptionsOf(
+        admissions: Map<String, Long?>,
+        apps: List<SaverApp>,
+    ): List<SaverException> {
+        val labels = apps.associate { app -> app.packageName to app.label }
+        return admissions
+            .map { (packageName, until) ->
+                SaverException(packageName, labels[packageName] ?: packageName, until)
+            }
+            .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })
+    }
+
+    /** Ends one admission now, whether it was a session or a timer. */
+    fun endException(packageName: String) {
+        SmartWindowController.get(app).endAdmission(packageName)
     }
 
     fun setFilter(filter: GuardFilter) {

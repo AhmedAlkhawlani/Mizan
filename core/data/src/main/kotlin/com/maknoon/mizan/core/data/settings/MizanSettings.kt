@@ -10,7 +10,9 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.maknoon.mizan.core.domain.cycle.BillingCycleCalculator
+import com.maknoon.mizan.core.domain.saver.DEFAULT_TEMPORARY_MINUTES
 import com.maknoon.mizan.core.domain.saver.FirewallList
+import com.maknoon.mizan.core.domain.saver.normalizedTemporaryMinutes
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -305,6 +307,40 @@ class MizanSettings(context: Context) {
         store.edit { preferences -> preferences[STATUS_BAR_BOLD_GLYPHS] = bold }
     }
 
+    /**
+     * Whether the guard speaks up when a blocked app is opened (docs/16 §2, 8.1).
+     *
+     * Off by default, and not because the feature is unfinished: turning it on is what asks the
+     * operator for two system permissions, and a permission prompt with no stated reason is the
+     * kind that gets denied forever. The Guard tab keeps working exactly as it did without it.
+     */
+    val smartWindowEnabled: Flow<Boolean> = store.data
+        .map { preferences -> preferences[SMART_WINDOW_ENABLED] ?: false }
+        .distinctUntilChanged()
+
+    suspend fun setSmartWindowEnabled(enabled: Boolean) {
+        store.edit { preferences -> preferences[SMART_WINDOW_ENABLED] = enabled }
+    }
+
+    /**
+     * The duration behind the notification's single "temporary" action.
+     *
+     * The overlay offers 5, 15 and 30 side by side; a notification cannot, so it uses this one and
+     * says which. An unknown stored value is normalized rather than trusted, because a grant of
+     * zero minutes would look like a button that does nothing.
+     */
+    val smartWindowTemporaryMinutes: Flow<Int> = store.data
+        .map { preferences ->
+            normalizedTemporaryMinutes(preferences[SMART_WINDOW_TEMP_MINUTES] ?: DEFAULT_TEMPORARY_MINUTES)
+        }
+        .distinctUntilChanged()
+
+    suspend fun setSmartWindowTemporaryMinutes(minutes: Int) {
+        store.edit { preferences ->
+            preferences[SMART_WINDOW_TEMP_MINUTES] = normalizedTemporaryMinutes(minutes)
+        }
+    }
+
     private companion object {
         val MONITORING_ENABLED = booleanPreferencesKey("monitoring_enabled")
         val CYCLE_START_DAY = intPreferencesKey("cycle_start_day")
@@ -321,6 +357,8 @@ class MizanSettings(context: Context) {
         fun listNameKey(id: String) = stringPreferencesKey("firewall_list_" + id + "_name")
         fun listPackagesKey(id: String) = stringSetPreferencesKey("firewall_list_" + id + "_packages")
         val STATUS_BAR_BOLD_GLYPHS = booleanPreferencesKey("status_bar_bold_glyphs")
+        val SMART_WINDOW_ENABLED = booleanPreferencesKey("smart_window_enabled")
+        val SMART_WINDOW_TEMP_MINUTES = intPreferencesKey("smart_window_temp_minutes")
         const val DEFAULT_CYCLE_START_DAY = BillingCycleCalculator.MIN_START_DAY
     }
 }

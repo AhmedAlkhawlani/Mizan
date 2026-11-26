@@ -95,6 +95,10 @@ import com.maknoon.mizan.saver.SaverFailure
 import com.maknoon.mizan.saver.SaverPause
 import com.maknoon.mizan.ui.apps.AppIcon
 import com.maknoon.mizan.ui.component.AppTopBar
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
 import java.util.LinkedHashSet
 
 /**
@@ -231,6 +235,7 @@ fun SaverScreen(
         onCreateList = viewModel::createList,
         onRenameList = viewModel::renameList,
         onDeleteList = viewModel::deleteList,
+        onEndException = viewModel::endException,
         modifier = modifier,
     )
 
@@ -292,6 +297,7 @@ internal fun SaverContent(
     onCreateList: (String) -> Unit = {},
     onRenameList: (String, String) -> Unit = { _, _ -> },
     onDeleteList: (String) -> Unit = {},
+    onEndException: (String) -> Unit = {},
 ) {
     var showCreate by rememberSaveable { mutableStateOf(false) }
     var renamingId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -435,6 +441,14 @@ internal fun SaverContent(
                 )
             }
             item { NetworkCard(uiState = uiState) }
+
+            // Only when something is actually admitted. A permanent card saying "no exceptions"
+            // would be one more thing to read on a screen that already explains itself.
+            if (uiState.exceptions.isNotEmpty()) {
+                item(key = "exceptions") {
+                    ExceptionsCard(exceptions = uiState.exceptions, onEnd = onEndException)
+                }
+            }
 
             if (uiState.appsLoading) {
                 item {
@@ -929,6 +943,69 @@ private fun BehaviorLine(text: String, color: Color, modifier: Modifier = Modifi
         modifier = modifier,
     )
 }
+
+/**
+ * What the smart window admitted, and how to take it back.
+ *
+ * The card exists because an admission made from a notification is otherwise invisible: the app
+ * simply works again, and the operator has no way to learn why or to end it early. A session says
+ * "until you leave" and a timer says the clock time it ends at, which are the two promises the
+ * guard actually made.
+ */
+@Composable
+private fun ExceptionsCard(
+    exceptions: List<SaverException>,
+    onEnd: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    GuardCard(modifier = modifier) {
+        Text(
+            text = stringResource(R.string.saver_exceptions_title),
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(R.string.saver_exceptions_body),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        exceptions.forEach { exception ->
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AppIcon(packageName = exception.packageName)
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = isolateFirstStrong(exception.label),
+                        style = MaterialTheme.typography.bodyLarge,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = exception.untilMillis?.let { until ->
+                            stringResource(R.string.saver_exceptions_until, clockTime(until))
+                        } ?: stringResource(R.string.saver_exceptions_session),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.statusColors.warning,
+                    )
+                }
+                TextButton(onClick = { onEnd(exception.packageName) }) {
+                    Text(
+                        text = stringResource(R.string.saver_exceptions_end),
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** The clock time an admission ends at, in the operator's own format. */
+private fun clockTime(millis: Long): String = Instant.ofEpochMilli(millis)
+    .atZone(ZoneId.systemDefault())
+    .format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))
 
 @Composable
 private fun AppsHeader(

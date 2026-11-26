@@ -47,6 +47,7 @@ import com.maknoon.mizan.ui.component.AppTopBarRow
 fun SettingsScreen(
     modifier: Modifier = Modifier,
     onOpenBudget: () -> Unit = {},
+    onOpenSmartWindow: () -> Unit = {},
     onOpenBadge: () -> Unit = {},
     onOpenLanguage: () -> Unit = {},
     onOpenAbout: () -> Unit = {},
@@ -81,6 +82,16 @@ fun SettingsScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
+            item(key = "guard") {
+                SettingsGroup(title = stringResource(R.string.settings_section_guard)) {
+                    SettingsRow(
+                        icon = R.drawable.ic_shield,
+                        title = stringResource(R.string.settings_row_smart_window_title),
+                        subtitle = stringResource(R.string.settings_row_smart_window_subtitle),
+                        onClick = onOpenSmartWindow,
+                    )
+                }
+            }
             item(key = "budget") {
                 SettingsGroup(title = stringResource(R.string.settings_section_budget)) {
                     SettingsRow(

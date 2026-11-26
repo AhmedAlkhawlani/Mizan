@@ -32,9 +32,12 @@ import com.maknoon.mizan.core.domain.saver.initialAllowList
 import com.maknoon.mizan.core.platform.usage.AndroidDefaultApps
 import com.maknoon.mizan.core.domain.network.ResolvedNetwork
 import com.maknoon.mizan.core.domain.network.toResolvedNetwork
+import com.maknoon.mizan.core.domain.saver.FirewallList
 import com.maknoon.mizan.core.domain.saver.managedBlockedPackages
 import com.maknoon.mizan.core.domain.saver.planVpnTunnel
 import com.maknoon.mizan.core.domain.saver.shouldBlockTraffic
+import com.maknoon.mizan.core.domain.saver.shouldAskAboutNewApp
+import com.maknoon.mizan.core.domain.saver.withGrants
 import com.maknoon.mizan.core.domain.usage.InstalledApp
 import com.maknoon.mizan.core.platform.network.AndroidNetworkStateSource
 import com.maknoon.mizan.core.platform.usage.AndroidInstalledAppsSource
@@ -68,6 +71,23 @@ class MizanVpnService : VpnService() {
     private val notificationManager by lazy { getSystemService(NotificationManager::class.java) }
 
     private val connectivityManager by lazy { getSystemService(ConnectivityManager::class.java) }
+
+    /** The smart window's effects; one instance for the process, shared with its receiver. */
+    private val smartWindow by lazy { SmartWindowController.get(this) }
+
+    /**
+     * Watches the foreground app (8.1). Created here rather than lazily so the tunnel's teardown
+     * can stop it unconditionally.
+     */
+    private lateinit var watcher: BlockedAppWatcher
+
+    /** Read once into a field so the package watcher never waits on DataStore. */
+    @Volatile
+    private var smartWindowEnabled = false
+
+    /** The allow list the tunnel was last built from, for the new-app question. */
+    @Volatile
+    private var allowedSnapshot: Set<String> = emptySet()
 
 
     /**
@@ -130,6 +150,10 @@ class MizanVpnService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         SaverNotifications.createChannel(this, notificationManager)
+        // Created up front so a grant made from a notification is never posted into a missing
+        // channel, which the platform drops without a word.
+        SmartWindowNotifications.createChannels(this, notificationManager)
+        watcher = BlockedAppWatcher(this, scope, smartWindow)
         SaverStateHolder.publish(SaverState(serviceRunning = true))
         startForegroundNotification(
             SaverNotifications.startingNotification(this, openIntent, stopIntent),
@@ -141,12 +165,28 @@ class MizanVpnService : VpnService() {
             IntentFilter(Intent.ACTION_PACKAGE_ADDED).apply { addDataScheme("package") },
             ContextCompat.RECEIVER_NOT_EXPORTED,
         )
+        scope.launch {
+            settings.smartWindowEnabled.collect { enabled ->
+                smartWindowEnabled = enabled
+                // Switching the feature on while a tunnel is up starts the watcher without a
+                // rebuild; switching it off stops it, and any admission dies with the rebuild the
+                // next grant change would have caused anyway.
+                if (!enabled) {
+                    watcher.stop()
+                } else if (SaverStateHolder.state.value.active) {
+                    watcher.start()
+                }
+            }
+        }
     }
 
     /**
      * A freshly installed app is blocked like every other app the operator did not name — every
      * list is an allow list — so the tunnel has to be rebuilt to include it. Without this, each
      * install would be the one hole in the firewall.
+     *
+     * The same broadcast is the only moment docs/16 allows a question about a new app: one
+     * notification, never for an update, and never for an app the operator already allowed.
      */
     private val packageWatcher = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -155,6 +195,15 @@ class MizanVpnService : VpnService() {
             // the slot, rebuilding here would ask for it back — the silent takeover 1.0.6
             // removed — so a new install waits until the operator brings protection back.
             if (!SaverStateHolder.state.value.active) return
+            val added = intent.data?.schemeSpecificPart
+            // An update re-fires this broadcast with the extra set; asking then would be a
+            // question per update, which is the flood the spec forbids.
+            val replacing = intent.getBooleanExtra(Intent.EXTRA_REPLACING, false)
+            if (smartWindowEnabled &&
+                shouldAskAboutNewApp(added, replacing, packageName, allowedSnapshot)
+            ) {
+                added?.let { smartWindow.offerNewApp(it) }
+            }
             scope.launch { reload() }
         }
     }
@@ -180,6 +229,8 @@ class MizanVpnService : VpnService() {
         closeTunnel()
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         SaverStateHolder.publish(SaverState(failure = SaverFailure.REVOKED))
+        // No admission may outlive the guard that honoured it.
+        smartWindow.onServiceStopped()
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             runCatching { settings.setDataSaverEnabled(false) }
         }
@@ -193,6 +244,7 @@ class MizanVpnService : VpnService() {
         closeTunnel()
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         runCatching { unregisterReceiver(packageWatcher) }
+        smartWindow.onServiceStopped()
         scope.cancel()
         SaverStateHolder.markServiceDestroyed()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
@@ -209,6 +261,7 @@ class MizanVpnService : VpnService() {
         closeTunnel()
         runCatching { connectivityManager.unregisterNetworkCallback(networkCallback) }
         runCatching { unregisterReceiver(packageWatcher) }
+        smartWindow.onServiceStopped()
         ServiceCompat.stopForeground(this, ServiceCompat.STOP_FOREGROUND_REMOVE)
         stopSelf()
     }
@@ -242,7 +295,11 @@ class MizanVpnService : VpnService() {
                         essentials = AndroidDefaultApps(this).allowList(),
                     ),
                 )
-        val list = settings.activeFirewallList.first()
+        val list = withGrants(
+            settings.activeFirewallList.first(),
+            SmartWindowGrantsHolder.grants.value,
+            System.currentTimeMillis(),
+        )
         if (currentGeneration != generation) return
         if (VpnService.prepare(this) != null) {
             fail(currentGeneration, SaverFailure.CONSENT_MISSING)
@@ -334,6 +391,24 @@ class MizanVpnService : VpnService() {
         )
         refreshNotification(admitted)
         startReading(established)
+        startSmartWindow(list, installed)
+    }
+
+    /**
+     * Hands the watcher the policy the tunnel was just built from, and starts it if the operator
+     * asked for the feature.
+     *
+     * The allowed set is passed as [list] carries it — grants included — so the watcher's question
+     * and the tunnel's decision are the same decision. The managed set comes from the scan that
+     * just ran, which is why the watcher never enumerates packages itself.
+     */
+    private fun startSmartWindow(list: FirewallList, installed: List<InstalledApp>) {
+        allowedSnapshot = list.packages
+        // The policy is handed over even when the feature is off: switching it on later must find
+        // a watcher that already knows what the tunnel admits, not one that silently offers
+        // nothing until the next rebuild.
+        watcher.updatePolicy(list.packages, installed.map { it.packageName })
+        if (smartWindowEnabled) watcher.start() else watcher.stop()
     }
 
     private suspend fun resolveNetwork(): ResolvedNetwork =
@@ -383,6 +458,8 @@ class MizanVpnService : VpnService() {
     private fun closeTunnel() {
         readJob?.cancel()
         readJob = null
+        // No tunnel means nothing is being blocked, so there is nothing to ask about.
+        if (::watcher.isInitialized) watcher.stop()
         val current = tunnel
         tunnel = null
         runCatching { current?.close() }

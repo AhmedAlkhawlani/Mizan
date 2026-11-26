@@ -20,6 +20,12 @@
     <uses-permission
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="QueryAllPackagesPermission" />
+    <!-- The one restricted permission the project allows, and only for the smart window
+         (docs/05 §8, docs/16 §2 8.1): it draws the card over the app that was just blocked.
+         Requested from Settings the moment the operator switches the feature on, never at
+         install and never in the background, and the feature keeps working through a heads-up
+         notification when it is refused. -->
+    <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 
     <application
         android:allowBackup="false"
@@ -84,6 +90,11 @@
         <!-- Only reachable through the firewall notification's own PendingIntent. -->
         <receiver
             android:name=".saver.SaverActionReceiver"
+            android:exported="false" />
+
+        <!-- The four smart-window actions, again only through their own PendingIntents. -->
+        <receiver
+            android:name=".saver.SmartWindowActionReceiver"
             android:exported="false" />
 
         <!-- Resumes monitoring after a reboot when the user had it running. The broadcast is

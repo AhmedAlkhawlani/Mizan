@@ -180,9 +180,14 @@ val granted = mode == AppOpsManager.MODE_ALLOWED
     tools:ignore="ProtectedPermissions" />
 <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"
     tools:ignore="QueryAllPackagesPermission" />
+<uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
 ```
 - **لا `INTERNET`**: أُزيل بقرار 2026-11-02. الحجب لا يمرّر ترافيكاً ولا يفتح مقبساً خارجياً،
   فلا يحتاجه التطبيق؛ وبقاؤه غائباً هو أقوى ضمانة أن ميزان لا يتصل بأي سيرفر.
+- **`SYSTEM_ALERT_WINDOW` هي الصلاحية الوحيدة المضافة بعد v1**، والاستثناء الوحيد المسموح في
+  `docs/05 §8`: النافذة الذكية في 8.1 ترسم بطاقة فوق التطبيق المحجوب. تُطلب **فقط** عند تفعيل
+  الميزة من شاشتها (لا عند التثبيت، ولا في الخلفية، ولا عند الإقلاع)، ورفضها لا يعطّل الميزة:
+  السؤال يصل كإشعار علوي بالإجراءات الأربعة نفسها. لا شيء آخر في التطبيق يستخدم هذه الصلاحية.
 - خدمة VPN (`MizanVpnService`، 6.2) تعلن `android:permission="android.permission.BIND_VPN_SERVICE"`،
   وهي صلاحية على مستوى المكوّن لا إذن مستخدم، ولا تُضاف إلى القائمة أعلاه.
 - `QUERY_ALL_PACKAGES` لأجل عرض أسماء التطبيقات؛ بديله `<queries>` إن أمكن لتقليل سياسة Play.
@@ -196,7 +201,8 @@ val granted = mode == AppOpsManager.MODE_ALLOWED
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | صلاحية داخلية للتطبيق نفسه تحمي مستقبلاته |
 
 تُتحقَّق القائمة الفعلية من الـAPK لا من المصدر: `aapt2 dump permissions <apk>`.
-آخر تحقق (1.0.2): لا `INTERNET`، والصلاحيات هي السبع أعلاه + هاتان.
+آخر تحقق (1.2.0): لا `INTERNET`، والصلاحيات هي السبع أعلاه + هاتان.
+ومن 8.1 تُضاف `SYSTEM_ALERT_WINDOW` — تُتحقَّق من الـAPK بعد أول بناء لـ2.0.
 
 ## 9) خصوصية ودقة — قواعد صارمة
 

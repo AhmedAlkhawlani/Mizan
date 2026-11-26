@@ -40,6 +40,7 @@ import com.maknoon.mizan.ui.onboarding.OnboardingScreen
 import com.maknoon.mizan.ui.saver.SaverScreen
 import com.maknoon.mizan.ui.settings.LanguageScreen
 import com.maknoon.mizan.ui.settings.SettingsScreen
+import com.maknoon.mizan.ui.settings.SmartWindowScreen
 import com.maknoon.mizan.ui.settings.StatusBadgeScreen
 
 /**
@@ -72,6 +73,9 @@ internal const val BADGE_ROUTE = "settings/badge"
 
 /** The language switch, lifted out of the About screen. */
 internal const val LANGUAGE_ROUTE = "settings/language"
+
+/** The smart window's switch and its two permissions (docs/16 §2, 8.1). */
+internal const val SMART_WINDOW_ROUTE = "settings/smart-window"
 
 /** The about screen, reached from Settings. */
 internal const val ABOUT_ROUTE = "about"
@@ -186,6 +190,9 @@ fun MizanApp(
                     onOpenBudget = {
                         navController.navigate(BUDGET_ROUTE) { launchSingleTop = true }
                     },
+                    onOpenSmartWindow = {
+                        navController.navigate(SMART_WINDOW_ROUTE) { launchSingleTop = true }
+                    },
                     onOpenBadge = {
                         navController.navigate(BADGE_ROUTE) { launchSingleTop = true }
                     },
@@ -206,6 +213,9 @@ fun MizanApp(
             }
             composable(LANGUAGE_ROUTE) {
                 LanguageScreen(onBack = { navController.popBackStack() })
+            }
+            composable(SMART_WINDOW_ROUTE) {
+                SmartWindowScreen(onBack = { navController.popBackStack() })
             }
             composable(ABOUT_ROUTE) {
                 AboutScreen(

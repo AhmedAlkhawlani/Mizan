@@ -158,9 +158,12 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
         val listed = blocked.filterTo(LinkedHashSet()) { it in installedNames }
         // Every list is an allow list, so "blocked" is everything the active list does not name.
         // The rows and the counters both read this one set, so the header can never disagree with
-        // the switches under it.
+        // the switches under it. A live smart-window admission is subtracted too: it is an app the
+        // tunnel really admits right now, and counting it as blocked made the header say 272 while
+        // the guard's own notification said 271.
+        val admittedNow = guard.admissions.keys
         val blockedInstalled = installedNames.filterTo(LinkedHashSet()) {
-            it !in listed && it != app.packageName
+            it !in listed && it != app.packageName && it !in admittedNow
         }
         val ranked = guardRows(
             rows = list.apps.map { app ->

@@ -407,7 +407,13 @@ class MizanVpnService : VpnService() {
         // The policy is handed over even when the feature is off: switching it on later must find
         // a watcher that already knows what the tunnel admits, not one that silently offers
         // nothing until the next rebuild.
-        watcher.updatePolicy(list.packages, installed.map { it.packageName })
+        watcher.updatePolicy(
+            allowed = list.packages,
+            managed = installed.map { it.packageName },
+            // The home screen holds INTERNET on Samsung and was asked about every time the
+            // operator pressed home; the resolver is the authority on which package that is.
+            system = AndroidInstalledAppsSource(this).homePackages(),
+        )
         if (smartWindowEnabled) watcher.start() else watcher.stop()
     }
 

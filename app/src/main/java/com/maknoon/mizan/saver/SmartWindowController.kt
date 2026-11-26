@@ -112,7 +112,7 @@ class SmartWindowController private constructor(context: Context) {
     fun allowSession(packageName: String) {
         scope.launch {
             SmartWindowGrantsHolder.renew(packageName, System.currentTimeMillis())
-            dismissPrompt()
+            dismissPromptNow()
             applyGrants()
         }
     }
@@ -122,7 +122,7 @@ class SmartWindowController private constructor(context: Context) {
             val now = System.currentTimeMillis()
             val until = now + normalizedTemporaryMinutes(minutes) * MINUTE_MILLIS
             SmartWindowGrantsHolder.grantTemporary(packageName, until)
-            dismissPrompt()
+            dismissPromptNow()
             applyGrants()
             postTemporary(packageName, until)
             scheduleExpiry(packageName, until)
@@ -157,7 +157,7 @@ class SmartWindowController private constructor(context: Context) {
             // The list now carries it, so the in-memory admission would be a second copy that
             // outlives its reason and keeps a stale row on the Guard screen.
             SmartWindowGrantsHolder.end(packageName)
-            dismissPrompt()
+            dismissPromptNow()
             cancelTemporary(packageName)
             dismissNewAppNotification(packageName)
             applyGrants()
@@ -167,7 +167,7 @@ class SmartWindowController private constructor(context: Context) {
     fun keepBlocked(packageName: String) {
         scope.launch {
             SmartWindowGrantsHolder.mute(packageName)
-            dismissPrompt()
+            dismissPromptNow()
         }
     }
 
@@ -195,7 +195,7 @@ class SmartWindowController private constructor(context: Context) {
     fun onForegroundLeft(packageName: String) {
         SmartWindowGrantsHolder.unmute(packageName)
         scope.launch {
-            if (promptedFor == packageName) dismissPrompt()
+            if (promptedFor == packageName) dismissPromptNow()
         }
     }
 
@@ -209,7 +209,7 @@ class SmartWindowController private constructor(context: Context) {
     fun onScreenOff() {
         scope.launch {
             val ended = SmartWindowGrantsHolder.clearSessions()
-            dismissPrompt()
+            dismissPromptNow()
             if (ended) applyGrants()
         }
     }
@@ -241,7 +241,19 @@ class SmartWindowController private constructor(context: Context) {
         }
     }
 
-    private fun dismissPrompt() {
+    /**
+     * Takes the card and its notification away.
+     *
+     * Public because the watcher calls it when the tunnel is rebuilt: a card that outlived the
+     * firewall it described stayed on screen over the next app the operator opened. It hops to the
+     * main thread because the window manager refuses to remove a view from anywhere else, and the
+     * watcher runs on the service's IO scope.
+     */
+    fun dismissPrompt() {
+        scope.launch { dismissPromptNow() }
+    }
+
+    private fun dismissPromptNow() {
         overlay.dismiss()
         promptedFor = null
         notifications?.cancel(SmartWindowNotifications.PROMPT_NOTIFICATION_ID)

@@ -19,12 +19,14 @@ class SmartWindowOfferTest {
         allowed: Set<String> = emptySet(),
         muted: Set<String> = emptySet(),
         managedPackages: Collection<String> = managed,
+        systemPackages: Set<String> = emptySet(),
     ) = smartWindowOffer(
         foreground = foreground,
         managedPackages = managedPackages,
         allowedPackages = allowed,
         mutedPackages = muted,
         selfPackage = self,
+        systemPackages = systemPackages,
     )
 
     @Test
@@ -62,6 +64,29 @@ class SmartWindowOfferTest {
     fun `the launcher and system ui fall out because they are not managed`() {
         assertThat(offer("com.android.launcher3")).isNull()
         assertThat(offer("com.android.systemui")).isNull()
+    }
+
+    @Test
+    fun `the home screen is never questioned even when it holds internet permission`() {
+        // Found on the device: One UI Home declares INTERNET, so it arrived as a managed app and
+        // was asked about every time the operator pressed home. The resolver names it, and the
+        // name is what keeps the question off the launcher.
+        val launcher = "com.sec.android.app.launcher"
+        assertThat(
+            offer(launcher, managedPackages = managed + launcher, systemPackages = setOf(launcher)),
+        ).isNull()
+    }
+
+    @Test
+    fun `excluding the launcher does not silence the app beside it`() {
+        val launcher = "com.sec.android.app.launcher"
+        assertThat(
+            offer(
+                "com.example.video",
+                managedPackages = managed + launcher,
+                systemPackages = setOf(launcher),
+            ),
+        ).isNotNull()
     }
 
     @Test

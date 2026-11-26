@@ -2,6 +2,7 @@ package com.maknoon.mizan.core.platform.usage
 
 import android.Manifest
 import android.content.Context
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
 import com.maknoon.mizan.core.domain.usage.InstalledApp
@@ -20,6 +21,20 @@ import com.maknoon.mizan.core.domain.usage.InstalledApp
 class AndroidInstalledAppsSource(
     private val context: Context,
 ) {
+
+    /**
+     * The packages that answer the home intent.
+     *
+     * They are not apps the operator chose to block, even when they declare INTERNET — One UI Home
+     * does on Samsung — and the smart window must never ask about them. Read from the intent
+     * resolver rather than hard-coded, so a third-party launcher is covered too.
+     */
+    fun homePackages(): Set<String> = runCatching {
+        context.packageManager.queryIntentActivities(
+            Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),
+            0,
+        ).mapTo(LinkedHashSet()) { it.activityInfo.packageName }
+    }.getOrDefault(emptySet())
 
     fun appsWithInternetAccess(): List<InstalledApp> {
         val packageManager = context.packageManager

@@ -76,13 +76,17 @@ object SmartWindowNotifications {
     ): Notification {
         val context = AppLanguage.localized(base)
         val open = openGuardIntent(base)
+        val body = context.getString(R.string.smart_window_notification_body, listName)
         return NotificationCompat.Builder(context, PROMPT_CHANNEL)
             .setSmallIcon(R.drawable.ic_shield)
             .setContentTitle(context.getString(R.string.smart_window_notification_title, label))
-            .setContentText(context.getString(R.string.smart_window_notification_body, listName))
+            .setContentText(body)
             .setStyle(
                 NotificationCompat.BigTextStyle().bigText(
-                    context.getString(R.string.smart_window_notification_body, listName),
+                    // One UI shows three actions, so the fourth has to be reachable some other
+                    // way: dismissing the notification is the same promise as "keep it blocked",
+                    // and saying so is the difference between a missing button and a hidden one.
+                    body + "\n" + context.getString(R.string.smart_window_notification_hint),
                 ),
             )
             .setContentIntent(open)

@@ -133,8 +133,12 @@ data class SmartWindowOffer(val packageName: String)
  * Whether the app now in front deserves a question.
  *
  * [managedPackages] is what the operator can act on — installed apps holding the internet
- * permission, with the framework UIDs already dropped — so the launcher, System UI, the keyboard
- * and every service above `FIRST_APPLICATION_UID` fall out without a hand-written exclusion list.
+ * permission, with the framework UIDs already dropped. [systemPackages] carries the surfaces that
+ * hold that permission without being apps the operator chose to block: the home screen is the one
+ * that matters, because One UI Home declares INTERNET on Samsung and was asked about every time the
+ * operator pressed home. The launcher is not a client of the firewall; it is the thing they stand
+ * on while deciding.
+ *
  * Mizan itself is excluded explicitly because it can never be its own client.
  */
 fun smartWindowOffer(
@@ -143,9 +147,11 @@ fun smartWindowOffer(
     allowedPackages: Set<String>,
     mutedPackages: Set<String>,
     selfPackage: String,
+    systemPackages: Set<String> = emptySet(),
 ): SmartWindowOffer? = when {
     foreground == null -> null
     foreground == selfPackage -> null
+    foreground in systemPackages -> null
     foreground in allowedPackages -> null
     foreground in mutedPackages -> null
     foreground !in managedPackages -> null

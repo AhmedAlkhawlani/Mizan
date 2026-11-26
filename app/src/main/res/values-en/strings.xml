@@ -460,6 +460,7 @@
     <string name="smart_window_channel_new_app_description">One question when an app is installed.</string>
     <string name="smart_window_notification_title">%1$s is blocked now</string>
     <string name="smart_window_notification_body">Mizan protection keeps it off the network in “%1$s”.</string>
+    <string name="smart_window_notification_hint">Dismissing the notification keeps it blocked until you leave the app.</string>
     <string name="smart_window_temporary_title">Temporary allow — %1$s</string>
     <string name="smart_window_temporary_body">Ends on its own when the countdown reaches zero.</string>
     <string name="smart_window_temporary_end">End</string>

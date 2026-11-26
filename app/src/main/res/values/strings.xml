@@ -485,6 +485,7 @@
     <string name="smart_window_channel_new_app_description">سؤال واحد عند تثبيت تطبيق جديد.</string>
     <string name="smart_window_notification_title">%1$s محجوب الآن</string>
     <string name="smart_window_notification_body">حماية ميزان تمنعه من الشبكة في «%1$s».</string>
+    <string name="smart_window_notification_hint">إغلاق الإشعار يبقيه محجوباً حتى تخرج من التطبيق.</string>
     <string name="smart_window_temporary_title">سماح مؤقت — %1$s</string>
     <string name="smart_window_temporary_body">ينتهي وحده عند نهاية العدّاد.</string>
     <string name="smart_window_temporary_end">إنهاء</string>

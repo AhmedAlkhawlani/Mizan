@@ -54,6 +54,10 @@ class BlockedAppWatcher(
     @Volatile
     private var managedPackages: Set<String> = emptySet()
 
+    /** Home-screen packages: managed apps that must never be asked about (see the domain function). */
+    @Volatile
+    private var systemPackages: Set<String> = emptySet()
+
     /** The app last seen in front; kept across empty polling windows. */
     private var foreground: String? = null
 
@@ -75,12 +79,21 @@ class BlockedAppWatcher(
     }
 
     /** What the tunnel currently admits and what the operator can act on, straight from the service. */
-    fun updatePolicy(allowed: Set<String>, managed: Collection<String>) {
+    fun updatePolicy(
+        allowed: Set<String>,
+        managed: Collection<String>,
+        system: Set<String> = emptySet(),
+    ) {
         allowedPackages = allowed
         managedPackages = managed.toSet()
+        systemPackages = system
     }
 
     fun start() {
+        // A rebuild means the card on screen describes a firewall that no longer exists. Leaving it
+        // there stranded it over whatever app came next — seen on the device when a grant rebuilt
+        // the tunnel while the card was up and the operator moved on to another app.
+        controller.dismissPrompt()
         if (registered) return
         registered = true
         val filter = IntentFilter().apply {
@@ -157,6 +170,7 @@ class BlockedAppWatcher(
             allowedPackages = allowedPackages + SmartWindowGrantsHolder.grants.value.activeAt(nowMillis),
             mutedPackages = SmartWindowGrantsHolder.muted.value,
             selfPackage = context.packageName,
+            systemPackages = systemPackages,
         )
         if (offer != null) controller.offer(offer.packageName)
     }

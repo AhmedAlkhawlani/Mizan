@@ -2,7 +2,6 @@ package com.maknoon.mizan.core.data.db
 
 import androidx.room.Database
 import androidx.room.RoomDatabase
-import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 
@@ -14,12 +13,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         AppDailyEntity::class,
         BudgetEntity::class,
         AlertEventEntity::class,
-        NetworkProfileEntity::class,
     ],
-    version = 7,
+    version = 8,
     exportSchema = true,
 )
-@TypeConverters(NetworkProfileConverters::class)
 abstract class MizanDatabase : RoomDatabase() {
 
     abstract fun deviceUsageDao(): DeviceUsageDao
@@ -184,6 +181,20 @@ abstract class MizanDatabase : RoomDatabase() {
                     ON `network_profiles` (`transport`, `systemMetered`)
                     """.trimIndent(),
                 )
+            }
+        }
+
+        /**
+         * Drops the network-profile table.
+         *
+         * A list now applies on every network, so a profile had nothing left to decide and the
+         * screen, repository and DAO were removed in 1.2.0; the table stayed behind only so that
+         * release would not need a destructive migration. Nothing ever read or wrote a row, so
+         * dropping it loses no user data.
+         */
+        val MIGRATION_7_8 = object : Migration(7, 8) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("DROP TABLE IF EXISTS `network_profiles`")
             }
         }
     }

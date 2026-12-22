@@ -3,12 +3,7 @@ package com.maknoon.mizan.core.data.db
 import android.content.Context
 import androidx.room.Room
 
-/**
- * One database instance per process.
- *
- * A manual singleton stands in for dependency injection; when Hilt arrives it becomes a bound
- * `@Singleton` and this object disappears.
- */
+/** One database instance per process, with every migration registered up to schema 8. */
 object MizanDatabaseProvider {
 
     @Volatile
@@ -27,6 +22,7 @@ object MizanDatabaseProvider {
                 MizanDatabase.MIGRATION_4_5,
                 MizanDatabase.MIGRATION_5_6,
                 MizanDatabase.MIGRATION_6_7,
+                MizanDatabase.MIGRATION_7_8,
             )
             .build()
             .also { instance = it }

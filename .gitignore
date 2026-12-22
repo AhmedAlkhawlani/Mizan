@@ -21,3 +21,6 @@ local.properties
 
 # IDE state is machine-specific and never part of a build.
 /.idea/
+
+# Local workspace memory (not part of the build).
+.workbuddy-ai/

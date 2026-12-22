@@ -364,13 +364,6 @@ class MizanSettings(context: Context) {
 }
 
 /**
- * The boolean this setting used to be, read for installs that never wrote a scope.
- *
- * `true` meant "every network" and `false` meant "metered only". The closest scope to
- * metered-only is the cellular transport, which is what an operator who turned the switch off
- * was protecting: their mobile allowance. Absent means every network, which was the default.
- */
-/**
  * Whether this package was installed over a previous version rather than for the first time.
  *
  * A fresh install reports `lastUpdateTime == firstInstallTime`; an update moves `lastUpdateTime`

@@ -75,6 +75,14 @@ android {
     buildFeatures {
         compose = true
     }
+
+    // The operator switches language inside the app, so an App Bundle must carry every locale
+    // rather than letting Play split them out by the device language.
+    bundle {
+        language {
+            enableSplit = false
+        }
+    }
 }
 
 kotlin {

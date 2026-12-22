@@ -65,7 +65,7 @@ class MonitoringService : Service() {
     private var statusBarShowBytes: Boolean = false
 
     @Volatile
-    private var statusBarStyle: SpeedBadgeStyle = SpeedBadgeStyle.RAISED
+    private var statusBarStyle: SpeedBadgeStyle = SpeedBadgeStyle.UNDER
 
     @Volatile
     private var statusBarBoldGlyphs: Boolean = true

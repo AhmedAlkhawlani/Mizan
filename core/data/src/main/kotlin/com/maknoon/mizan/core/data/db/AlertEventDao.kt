@@ -6,7 +6,6 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import com.maknoon.mizan.core.domain.budget.BudgetPeriod
 import com.maknoon.mizan.core.domain.budget.BudgetScope
-import kotlinx.coroutines.flow.Flow
 
 @Dao
 interface AlertEventDao {
@@ -34,7 +33,4 @@ interface AlertEventDao {
         period: BudgetPeriod,
         periodStartEpochDay: Long,
     )
-
-    @Query("SELECT * FROM alert_events ORDER BY at DESC LIMIT :limit")
-    fun observeRecent(limit: Int = 50): Flow<List<AlertEventEntity>>
 }

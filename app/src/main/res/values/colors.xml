@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window background before the first Compose frame: the same near-black the theme
+         draws, so launching in a light system theme never flashes a white window. -->
+    <color name="window_background">#FF07090D</color>
+</resources>

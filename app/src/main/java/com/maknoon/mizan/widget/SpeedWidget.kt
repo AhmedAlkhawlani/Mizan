@@ -31,6 +31,7 @@ import androidx.glance.unit.ColorProvider
 import com.maknoon.mizan.MainActivity
 import com.maknoon.mizan.R
 import com.maknoon.mizan.app.AppLanguage
+import com.maknoon.mizan.core.data.settings.MizanSettings
 import com.maknoon.mizan.core.data.widget.SpeedWidgetConfig
 import com.maknoon.mizan.core.data.widget.WidgetConfigStore
 import com.maknoon.mizan.core.designsystem.theme.MizanPalette
@@ -39,6 +40,7 @@ import com.maknoon.mizan.monitoring.MonitoringStateHolder
 import com.maknoon.mizan.ui.dashboard.DashboardUiState
 import com.maknoon.mizan.ui.dashboard.toDashboardUiState
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.first
 
 /**
  * The 2×1 home-screen widget: Mizan's live speeds and today's total, updated by the monitor.
@@ -51,10 +53,21 @@ class SpeedWidget : GlanceAppWidget() {
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val state = MonitoringStateHolder.state.value.toDashboardUiState()
+        // The holder lives in memory: a launcher refresh after a process death would otherwise
+        // claim monitoring is off although the persisted switch is still on. Only a genuinely
+        // disabled switch says "stopped"; an enabled switch with no live reading shows "—".
+        val monitoringRequested = try {
+            MizanSettings(context).monitoringEnabled.first()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "speed widget preference read failed", e)
+            false
+        }
         val config = loadConfig(context, id)
         provideContent {
             CompositionLocalProvider(LocalContext provides AppLanguage.localized(context)) {
-                SpeedWidgetContent(state, config)
+                SpeedWidgetContent(state, config, monitoringRequested)
             }
         }
     }
@@ -81,7 +94,11 @@ class SpeedWidget : GlanceAppWidget() {
 }
 
 @Composable
-private fun SpeedWidgetContent(state: DashboardUiState, config: SpeedWidgetConfig) {
+private fun SpeedWidgetContent(
+    state: DashboardUiState,
+    config: SpeedWidgetConfig,
+    monitoringRequested: Boolean = false,
+) {
     val context = LocalContext.current
 
     Row(
@@ -95,7 +112,7 @@ private fun SpeedWidgetContent(state: DashboardUiState, config: SpeedWidgetConfi
     ) {
         Column(modifier = GlanceModifier.defaultWeight()) {
             when {
-                !state.running -> Text(
+                !state.running && !monitoringRequested -> Text(
                     text = context.getString(R.string.widget_speed_stopped),
                     style = TextStyle(
                         color = ColorProvider(Color(0xFF8A94A6)),

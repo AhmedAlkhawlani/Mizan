@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <!-- Compose owns every in-app colour; this theme only covers the window chrome that is
-         visible before the first Compose frame. values-night/ provides the dark variant so the
-         window does not flash white when the device is in dark mode. -->
-    <style name="Theme.Mizan" parent="android:Theme.Material.Light.NoActionBar" />
+         visible before the first Compose frame. Mizan is dark in every system theme, so the
+         window background is the theme's own near-black rather than the platform's light one. -->
+    <style name="Theme.Mizan" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

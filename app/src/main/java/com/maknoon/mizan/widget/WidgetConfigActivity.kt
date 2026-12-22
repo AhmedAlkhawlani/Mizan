@@ -3,10 +3,12 @@ package com.maknoon.mizan.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
+import android.graphics.Color
 import android.os.Bundle
 import android.util.Log
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
@@ -68,7 +70,11 @@ abstract class WidgetConfigActivity : ComponentActivity() {
 
     final override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        // The app is dark in every system theme; the chrome follows the same rule as MainActivity.
+        enableEdgeToEdge(
+            statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+            navigationBarStyle = SystemBarStyle.dark(Color.TRANSPARENT),
+        )
         appWidgetId = intent.getIntExtra(
             AppWidgetManager.EXTRA_APPWIDGET_ID,
             AppWidgetManager.INVALID_APPWIDGET_ID,
@@ -139,7 +145,7 @@ class SpeedWidgetConfigActivity : WidgetConfigActivity() {
                 SpeedWidgetConfig()
             }
             setContent {
-                MizanTheme {
+                MizanTheme(darkTheme = true, dynamicColor = false) {
                     var showToday by rememberSaveable { mutableStateOf(initial.showToday) }
                     var showUpload by rememberSaveable { mutableStateOf(initial.showUpload) }
                     LocalizedDirection {
@@ -202,7 +208,7 @@ class BudgetWidgetConfigActivity : WidgetConfigActivity() {
                 BudgetWidgetConfig()
             }
             setContent {
-                MizanTheme {
+                MizanTheme(darkTheme = true, dynamicColor = false) {
                     var showTopApp by rememberSaveable { mutableStateOf(initial.showTopApp) }
                     var showRemaining by rememberSaveable { mutableStateOf(initial.showRemaining) }
                     LocalizedDirection {

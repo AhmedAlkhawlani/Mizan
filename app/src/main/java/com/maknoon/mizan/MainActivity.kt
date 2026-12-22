@@ -59,8 +59,6 @@ class MainActivity : ComponentActivity() {
             // that write and could restart the service the operator asked to stop.
             if (!stoppedByShortcut) resumeMonitoringIfRequested()
             resumeSaverIfRequested()
-            // Keeps the old badge shape for anyone who already uses the app, so the new default
-            // reaches fresh installs only (docs/16 §4).
             lifecycleScope.launch {
                 val settings = MizanSettings(applicationContext)
                 // Writes the three firewall modes once, carrying an existing list into "general".

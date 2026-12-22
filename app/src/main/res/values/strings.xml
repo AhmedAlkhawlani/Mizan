@@ -266,8 +266,6 @@
     <string name="settings_section_budget">الميزانية</string>
     <string name="settings_section_display">العرض</string>
     <string name="settings_section_app">التطبيق</string>
-    <string name="settings_section_soon">قادم قريباً</string>
-    <string name="settings_soon">قريباً</string>
     <string name="settings_row_budget_title">الميزانية والدورة</string>
     <string name="settings_row_budget_subtitle">السقف اليومي والشهري ويوم بداية الدورة</string>
     <string name="settings_row_badge_title">شارة شريط الحالة</string>
@@ -278,10 +276,6 @@
     <string name="settings_row_about_subtitle">الهوية والخصوصية وفريق مَكْنُون</string>
     <string name="settings_row_help_title">دليل الاستخدام</string>
     <string name="settings_row_help_subtitle">ماذا تعني كل شاشة وكل رقم</string>
-    <string name="settings_row_quiet_title">أوقات الهدوء</string>
-    <string name="settings_row_quiet_subtitle">كتم التنبيهات في ساعات محددة</string>
-    <string name="settings_row_backup_title">نسخ احتياطي واستيراد</string>
-    <string name="settings_row_backup_subtitle">إعداداتك وقوائمك في ملف واحد</string>
     <string name="settings_badge_title">شارة شريط الحالة</string>
     <string name="settings_badge_subtitle">شكل السرعة بجانب الساعة، مع معاينة قبل الاختيار</string>
     <string name="settings_badge_launcher_title">لا تظهر الشارة على سامسونج؟</string>

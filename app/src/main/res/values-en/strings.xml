@@ -247,8 +247,6 @@
     <string name="settings_section_budget">Budget</string>
     <string name="settings_section_display">Display</string>
     <string name="settings_section_app">App</string>
-    <string name="settings_section_soon">Coming soon</string>
-    <string name="settings_soon">Soon</string>
     <string name="settings_row_budget_title">Budget and cycle</string>
     <string name="settings_row_budget_subtitle">Daily and monthly caps, and the cycle start day</string>
     <string name="settings_row_badge_title">Status bar badge</string>
@@ -259,10 +257,6 @@
     <string name="settings_row_about_subtitle">Identity, privacy and the Maknoon Team</string>
     <string name="settings_row_help_title">User guide</string>
     <string name="settings_row_help_subtitle">What every screen and figure means</string>
-    <string name="settings_row_quiet_title">Quiet hours</string>
-    <string name="settings_row_quiet_subtitle">Mute alerts during chosen hours</string>
-    <string name="settings_row_backup_title">Backup and restore</string>
-    <string name="settings_row_backup_subtitle">Your settings and lists in one file</string>
     <string name="settings_badge_title">Status bar badge</string>
     <string name="settings_badge_subtitle">How the rate looks beside the clock, previewed before you pick</string>
     <string name="settings_badge_launcher_title">Badge missing on Samsung?</string>

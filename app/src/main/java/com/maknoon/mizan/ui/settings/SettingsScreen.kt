@@ -21,7 +21,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -136,23 +135,6 @@ fun SettingsScreen(
                     )
                 }
             }
-            item(key = "soon") {
-                SettingsGroup(title = stringResource(R.string.settings_section_soon)) {
-                    SettingsRow(
-                        icon = R.drawable.ic_settings,
-                        title = stringResource(R.string.settings_row_quiet_title),
-                        subtitle = stringResource(R.string.settings_row_quiet_subtitle),
-                        onClick = null,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                    SettingsRow(
-                        icon = R.drawable.ic_export,
-                        title = stringResource(R.string.settings_row_backup_title),
-                        subtitle = stringResource(R.string.settings_row_backup_subtitle),
-                        onClick = null,
-                    )
-                }
-            }
         }
     }
 }
@@ -175,22 +157,19 @@ private fun SettingsGroup(title: String, content: @Composable () -> Unit) {
 }
 
 /**
- * One destination. A null [onClick] means "not yet": the row stays visible and labelled so the
- * roadmap is legible, but it is dimmed, unclickable and announced as coming soon.
+ * One destination: an icon, a title and a subtitle that opens its screen when tapped.
  */
 @Composable
 private fun SettingsRow(
     @DrawableRes icon: Int,
     title: String,
     subtitle: String,
-    onClick: (() -> Unit)?,
+    onClick: () -> Unit,
 ) {
-    val enabled = onClick != null
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-            .alpha(if (enabled) 1f else 0.45f)
+            .clickable(onClick = onClick)
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -213,23 +192,15 @@ private fun SettingsRow(
             )
         }
         Spacer(modifier = Modifier.width(10.dp))
-        if (enabled) {
-            Icon(
-                painter = painterResource(R.drawable.ic_arrow_back),
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                // The back arrow points right in RTL; half a turn makes it point the way a
-                // "go deeper" chevron should.
-                modifier = Modifier
-                    .size(16.dp)
-                    .rotate(180f),
-            )
-        } else {
-            Text(
-                text = stringResource(R.string.settings_soon),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
+        Icon(
+            painter = painterResource(R.drawable.ic_arrow_back),
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+            // The back arrow points right in RTL; half a turn makes it point the way a
+            // "go deeper" chevron should.
+            modifier = Modifier
+                .size(16.dp)
+                .rotate(180f),
+        )
     }
 }

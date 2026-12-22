@@ -231,9 +231,7 @@ class MizanVpnService : VpnService() {
         SaverStateHolder.publish(SaverState(failure = SaverFailure.REVOKED))
         // No admission may outlive the guard that honoured it.
         smartWindow.onServiceStopped()
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            runCatching { settings.setDataSaverEnabled(false) }
-        }
+        SaverControl.rememberDisabled(this)
         stopSelf()
         super.onRevoke()
     }
@@ -411,8 +409,9 @@ class MizanVpnService : VpnService() {
             allowed = list.packages,
             managed = installed.map { it.packageName },
             // The home screen holds INTERNET on Samsung and was asked about every time the
-            // operator pressed home; the resolver is the authority on which package that is.
-            system = AndroidInstalledAppsSource(this).homePackages(),
+            // operator pressed home; keyboards and SystemUI do too, and a card over the keyboard
+            // or the notification shade is noise. The platform resolvers are the authority.
+            system = AndroidInstalledAppsSource(this).systemSurfaces(),
         )
         if (smartWindowEnabled) watcher.start() else watcher.stop()
     }

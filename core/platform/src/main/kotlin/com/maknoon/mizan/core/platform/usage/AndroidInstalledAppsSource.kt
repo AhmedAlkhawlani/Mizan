@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Process
+import android.view.inputmethod.InputMethodManager
 import com.maknoon.mizan.core.domain.usage.InstalledApp
 
 /**
@@ -36,6 +37,31 @@ class AndroidInstalledAppsSource(
         ).mapTo(LinkedHashSet()) { it.activityInfo.packageName }
     }.getOrDefault(emptySet())
 
+    /**
+     * The enabled keyboard packages.
+     *
+     * An IME can declare INTERNET (many third-party keyboards do) and shows up in the usage
+     * events while the operator types. It is a system surface, not an app to ask about, so the
+     * smart window must stay silent over the keyboard.
+     */
+    fun inputMethodPackages(): Set<String> = runCatching {
+        val manager = context.getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+        manager?.enabledInputMethodList
+            ?.mapTo(LinkedHashSet()) { it.packageName }
+            .orEmpty()
+    }.getOrDefault(emptySet())
+
+    /**
+     * Surfaces that hold INTERNET without being apps the operator chose to block: the launcher,
+     * the keyboards, and SystemUI (the notification shade and the status bar). The smart window
+     * receives this set as `systemPackages` and never draws its card over them.
+     */
+    fun systemSurfaces(): Set<String> = buildSet {
+        add(SYSTEM_UI_PACKAGE)
+        addAll(homePackages())
+        addAll(inputMethodPackages())
+    }
+
     fun appsWithInternetAccess(): List<InstalledApp> {
         val packageManager = context.packageManager
         return packageManager.getInstalledPackages(PackageManager.GET_PERMISSIONS)
@@ -57,5 +83,9 @@ class AndroidInstalledAppsSource(
             }
             .sortedBy { it.packageName }
             .toList()
+    }
+
+    private companion object {
+        const val SYSTEM_UI_PACKAGE = "com.android.systemui"
     }
 }

@@ -42,6 +42,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -1129,16 +1130,15 @@ private fun AppRow(
         )
         StatusTag(blocked = blocked)
         if (!selectionMode) {
-            // The second direction: pick which of your lists this app belongs to.
-            Text(
-                text = "⋯",
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onManage)
-                    .padding(horizontal = 6.dp, vertical = 2.dp),
-            )
+            // The second direction: pick which of your lists this app belongs to. An icon button
+            // with a spoken label, so TalkBack announces the action and the touch target is 48dp.
+            IconButton(onClick = onManage) {
+                Icon(
+                    painter = painterResource(R.drawable.ic_more_vert),
+                    contentDescription = stringResource(R.string.saver_row_lists),
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
             Switch(checked = blocked, onCheckedChange = null)
         }
     }

@@ -366,8 +366,9 @@ class SaverViewModel(application: Application) : AndroidViewModel(application) {
                 SaverControl.stop(app)
                 return@launch
             }
-            val apps = listState.value
-            if (apps.loading) return@launch
+            // The app list is read off the main thread on first open; waiting for it here means
+            // an early press on the switch is honoured instead of being dropped silently.
+            val apps = listState.first { !it.loading }
             val installedNames = apps.apps.mapTo(HashSet()) { it.packageName }
             val list = settings.activeFirewallList.first()
             // In an allow list an empty list is the strongest setting, not the weakest: it blocks

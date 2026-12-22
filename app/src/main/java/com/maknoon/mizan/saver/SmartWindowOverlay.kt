@@ -35,12 +35,16 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
+import androidx.lifecycle.ViewModelStore
+import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.setViewTreeLifecycleOwner
+import androidx.lifecycle.setViewTreeViewModelStoreOwner
 import androidx.savedstate.SavedStateRegistry
 import androidx.savedstate.SavedStateRegistryController
 import androidx.savedstate.SavedStateRegistryOwner
 import androidx.savedstate.setViewTreeSavedStateRegistryOwner
 import com.maknoon.mizan.R
+import com.maknoon.mizan.app.AppLanguage
 import com.maknoon.mizan.app.LocalizedDirection
 import com.maknoon.mizan.core.designsystem.theme.MizanTheme
 import com.maknoon.mizan.core.domain.format.isolateFirstStrong
@@ -93,8 +97,13 @@ class SmartWindowOverlay(private val context: Context) {
         dismiss()
 
         val owner = OverlayLifecycleOwner()
-        val view = ComposeView(context).apply {
+        // The card is drawn from a service, so it has no activity context to inherit either the
+        // operator's language or a view-model store from. Both are attached explicitly: the
+        // localised context makes the strings follow the in-app language, and the three owners
+        // are what ComposeView requires before it is attached to the window manager.
+        val view = ComposeView(AppLanguage.localized(context)).apply {
             setViewTreeLifecycleOwner(owner)
+            setViewTreeViewModelStoreOwner(owner)
             setViewTreeSavedStateRegistryOwner(owner)
             setContent {
                 LocalizedDirection {
@@ -152,14 +161,17 @@ class SmartWindowOverlay(private val context: Context) {
      * and a service carries none. Without this the view would throw on the first frame — inside
      * the firewall's process, which is the last place a UI problem should land.
      */
-    private class OverlayLifecycleOwner : LifecycleOwner, SavedStateRegistryOwner {
+    private class OverlayLifecycleOwner : LifecycleOwner, SavedStateRegistryOwner, ViewModelStoreOwner {
 
         private val registry = LifecycleRegistry(this)
         private val savedState = SavedStateRegistryController.create(this)
+        private val store = ViewModelStore()
 
         override val lifecycle: Lifecycle get() = registry
 
         override val savedStateRegistry: SavedStateRegistry get() = savedState.savedStateRegistry
+
+        override val viewModelStore: ViewModelStore get() = store
 
         fun resume() {
             savedState.performRestore(null)
@@ -168,6 +180,7 @@ class SmartWindowOverlay(private val context: Context) {
 
         fun destroy() {
             runCatching { registry.currentState = Lifecycle.State.DESTROYED }
+            store.clear()
         }
     }
 }

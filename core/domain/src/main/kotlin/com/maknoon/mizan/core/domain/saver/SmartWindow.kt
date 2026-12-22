@@ -134,10 +134,10 @@ data class SmartWindowOffer(val packageName: String)
  *
  * [managedPackages] is what the operator can act on — installed apps holding the internet
  * permission, with the framework UIDs already dropped. [systemPackages] carries the surfaces that
- * hold that permission without being apps the operator chose to block: the home screen is the one
- * that matters, because One UI Home declares INTERNET on Samsung and was asked about every time the
- * operator pressed home. The launcher is not a client of the firewall; it is the thing they stand
- * on while deciding.
+ * hold that permission without being apps the operator chose to block: the home screen (One UI
+ * Home declares INTERNET on Samsung and was asked about every time the operator pressed home),
+ * the enabled keyboards, and SystemUI. None of them is a client of the firewall; they are the
+ * surfaces the operator stands on while deciding.
  *
  * Mizan itself is excluded explicitly because it can never be its own client.
  */

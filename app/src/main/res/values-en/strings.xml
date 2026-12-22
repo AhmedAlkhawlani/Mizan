@@ -145,6 +145,7 @@
     <string name="saver_sort_name">name</string>
     <string name="saver_list_empty_filter">No app matches this filter.</string>
     <string name="saver_app_bytes_unknown">—</string>
+    <string name="saver_row_lists">Lists this app belongs to</string>
     <string name="saver_selection_cancel">Cancel</string>
     <string name="saver_selection_all">Select all</string>
     <string name="saver_selection_clear">Clear selection</string>
@@ -221,8 +222,6 @@
     <string name="budget_limit_label">Limit</string>
     <string name="budget_limit_hint">e.g. 2.5</string>
     <string name="budget_limit_invalid">Enter a number greater than zero</string>
-    <string name="budget_unit_mb" translatable="false">MB</string>
-    <string name="budget_unit_gb" translatable="false">GB</string>
     <string name="budget_cycle_title">Billing cycle</string>
     <string name="budget_cycle_start_day">Cycle start day</string>
     <string name="budget_cycle_note">The monthly budget starts with the billing cycle and ends before the next one begins.</string>

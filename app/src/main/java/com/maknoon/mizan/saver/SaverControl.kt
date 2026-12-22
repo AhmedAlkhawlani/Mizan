@@ -36,8 +36,16 @@ object SaverControl {
             )
         }
         SaverStateHolder.markStopped()
-        // Written here rather than in the service lifecycle: a service killed by the system must
-        // not look like a user stop, or the next launch would not resume the firewall.
+        rememberDisabled(appContext)
+    }
+
+    /**
+     * Writes "off" for a stop that did not come from the switch: the service was revoked by the
+     * system or by another VPN. Runs on this object's scope so the write is tracked rather than
+     * an untracked coroutine created on the way out of a dying service.
+     */
+    fun rememberDisabled(context: Context) {
+        val appContext = context.applicationContext
         scope.launch { MizanSettings(appContext).setDataSaverEnabled(false) }
     }
 

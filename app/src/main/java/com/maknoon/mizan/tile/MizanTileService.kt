@@ -1,5 +1,6 @@
 package com.maknoon.mizan.tile
 
+import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
 import android.os.Build
@@ -50,15 +51,26 @@ class MizanTileService : TileService() {
     /**
      * A tap opens the app, as specified in docs/04.
      *
-     * Launching the activity directly collapses the panel by itself, so this avoids the
-     * deprecated `startActivityAndCollapse(Intent)` without needing a second code path for
-     * Android 14's PendingIntent overload.
+     * From Android 14 a service may not launch an activity directly in the background; the
+     * platform wants a PendingIntent handed to [startActivityAndCollapse], which also collapses
+     * the panel for us. Older releases keep the Intent overload, which does the same there.
      */
     override fun onClick() {
         super.onClick()
-        startActivity(
-            Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-        )
+        val intent = Intent(this, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            val pending = PendingIntent.getActivity(
+                this,
+                0,
+                intent,
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
+            )
+            startActivityAndCollapse(pending)
+        } else {
+            @Suppress("DEPRECATION")
+            startActivityAndCollapse(intent)
+        }
     }
 
     private fun render(state: MonitoringState) {

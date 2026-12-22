@@ -147,6 +147,7 @@
     <string name="saver_sort_name">أبجدي</string>
     <string name="saver_list_empty_filter">لا تطبيق يطابق هذا الاختيار.</string>
     <string name="saver_app_bytes_unknown">—</string>
+    <string name="saver_row_lists">القوائم التي ينتمي إليها التطبيق</string>
     <string name="saver_selection_cancel">إلغاء</string>
     <string name="saver_selection_all">تحديد الكل</string>
     <string name="saver_selection_clear">إلغاء التحديد</string>

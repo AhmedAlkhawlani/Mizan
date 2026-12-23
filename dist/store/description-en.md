@@ -18,7 +18,7 @@ It measures your usage, shows the live network speed, and warns you before a lim
 💬 Channel: https://t.me/maknoonsoft
 🌐 Website: https://ahmedalkhawlani.github.io/maknoonApp/
 
-Version 1.1.0 · Android 8.0+ · completely free, with no ads.
+Version 1.3.0 · Android 8.0+ · completely free, with no ads.
 
 ## 2) Long website description
 
@@ -33,6 +33,7 @@ Everything happens on the device. Mizan holds no Internet permission, sends no f
 - **Per-app usage:** every app in three windows, with a daily detail chart and a mobile/Wi-Fi split.
 - **Budgets and alerts:** a daily or monthly cap for the device and for each app, in MB or GB, with one alert at 80% and one at 100% that stays until you tap “OK”.
 - **Optional protection:** allow lists you create and name yourself, with one default list. Everything outside the active list is blocked through a local VpnService tunnel, with no root, on every network alike.
+- **Smart window:** when a blocked app opens, a card (or fallback notification) offers this session, allow for 5/15/30 minutes, add permanently to the list, or keep it blocked.
 - **Billing cycle:** start the month on the day your plan does (1–28).
 
 **Privacy first:** no analytics, no ads, no outside connection. Measurements and limits stay in a local database, and cloud backup is disabled for them.

@@ -1,5 +1,6 @@
 package com.maknoon.mizan.tile
 
+import android.annotation.SuppressLint
 import android.app.PendingIntent
 import android.content.Intent
 import android.graphics.drawable.Icon
@@ -55,6 +56,10 @@ class MizanTileService : TileService() {
      * platform wants a PendingIntent handed to [startActivityAndCollapse], which also collapses
      * the panel for us. Older releases keep the Intent overload, which does the same there.
      */
+    // The PendingIntent overload only exists from API 34; older releases must keep the Intent
+    // overload, which the platform still supports there.
+    @SuppressLint("StartActivityAndCollapseDeprecated")
+    @Suppress("DEPRECATION")
     override fun onClick() {
         super.onClick()
         val intent = Intent(this, MainActivity::class.java)
@@ -68,7 +73,6 @@ class MizanTileService : TileService() {
             )
             startActivityAndCollapse(pending)
         } else {
-            @Suppress("DEPRECATION")
             startActivityAndCollapse(intent)
         }
     }

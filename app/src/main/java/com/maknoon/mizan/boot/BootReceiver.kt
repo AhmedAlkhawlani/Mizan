@@ -32,7 +32,9 @@ class BootReceiver : BroadcastReceiver() {
                     MonitoringControl.start(appContext)
                 }
             } finally {
-                pendingResult.finish()
+                // goAsync returns null when the receiver is invoked directly (tests); the
+                // platform's manifest dispatch always supplies a result to finish.
+                pendingResult?.finish()
             }
         }
     }

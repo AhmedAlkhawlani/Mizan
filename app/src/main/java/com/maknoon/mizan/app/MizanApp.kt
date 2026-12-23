@@ -115,9 +115,11 @@ fun MizanApp(
     val currentRoute = backStackEntry?.destination?.route
 
     // A shortcut arrives before the shell exists; navigate once the graph is in place, then
-    // clear the request so a recomposition does not jump again.
-    LaunchedEffect(shortcutDestination) {
+    // clear the request so a recomposition does not jump again. Keying on the current entry
+    // makes the effect wait for the NavHost to install its graph instead of racing it.
+    LaunchedEffect(shortcutDestination, backStackEntry?.destination?.route) {
         val route = shortcutDestination ?: return@LaunchedEffect
+        if (backStackEntry == null) return@LaunchedEffect
         val tab = MizanDestination.entries.firstOrNull { it.route == route }
         if (tab != null) {
             navController.navigateToTab(tab)

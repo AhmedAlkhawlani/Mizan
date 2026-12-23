@@ -48,7 +48,7 @@ class BudgetAlertActionReceiver : BroadcastReceiver() {
                     periodStartEpochDay = periodStart,
                 )
             } finally {
-                pending.finish()
+                pending?.finish()
             }
         }
     }

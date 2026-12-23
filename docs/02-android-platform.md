@@ -124,51 +124,40 @@ val granted = mode == AppOpsManager.MODE_ALLOWED
   `addAllowedApplication` يوجّه **كل** تطبيقات الجهاز إلى النفق.
 - تعديل القائمة أثناء التشغيل لا يعدّل نفقاً قائماً: الخدمة تعيد البناء داخلياً بجولة جديدة من
   عدّاد `generation` يمنع سباق حلقة قديمة مع نفق جديد. التفضيل محفوظ في DataStore
-  (`data_saver_enabled`، `data_saver_blocked_packages`).
+  (`data_saver_enabled`، والقوائم في `firewall_lists` + `active_firewall_list` + مفاتيح `firewall_list_<id>_*`؛
+  مفتاح `data_saver_blocked_packages` القديم يُقرأ مرة واحدة لترحيل قائمة 1.x).
 - الإيقاف الصريح يصل كأمر `ACTION_STOP` إلى الخدمة التي تغلق `ParcelFileDescriptor` ثم
   `stopSelf`؛ `stopService` وحدها لا تدمّر خدمة VPN نشطة لأن النظام يمسكها. بعد الإغلاق يُحرَّر
   الربط ويُستدعى `onDestroy`.
 - قيود معروفة: الحجب بالـUID (تطبيقات تشترك في UID واحد تُحجب معاً). لا صلاحية جديدة على
   المستخدم ولا إذن `INTERNET`.
 
-**التنفيذ في 6.3 (عدّ المحاولات):**
-- حلقة القراءة تحسب كل حزمة تُسقط: `parseIpPacket` في `:core:domain` يقرأ رأس IPv4/IPv6
-  (البروتوكول، العناوين، منافذ TCP/UDP) ويعيد حجم الحزمة الكامل، و`BlockedTrafficSnapshot.count`
-  يجمع الحزم والبايتات لكل حزمة أو لدلو `unknown`.
-- الإسناد عبر `ConnectivityManager.getConnectionOwnerUid` (API 29+) المتاح للـVpnService النشط
-  لتوصيلات نفقها بلا صلاحية إضافية، بمخبأ تدفّق وخريطة uid→حزمة. أي UID مشترك بين أكثر من حزمة،
-  أو حزمة بلا منافذ (ICMP، رؤوس امتداد IPv6)، أو UDP غير متصل، أو جهاز أقدم من 29 تُنسب إلى
-  `unknown` لا إلى تطبيق مُخمَّن.
-- النشر عبر `SaverTrafficHolder` (StateFlow) كل 500 ms؛ العدّاد يبقى عبر إعادة بناء النفق
-  ويُصفَّر عند إنشاء الخدمة، والعرض في شاشة حالة 6.5 (انظر أسفل).
+**التنفيذ في 1.2.0/1.3.0 (ما بقي بعد التنظيف):**
+- **حذف عدّاد المحاولات:** لم يعد النفق يحلل رؤوس الحزم ولا يستدعي `getConnectionOwnerUid`؛ حلقة
+  القراءة تملأ مخزنًا واحدًا معاد الاستخدام وتُسقط ما يصل. القراءة نفسها هي ما يجعل الواجهة
+  تُسقط الترافيك، فلا حاجة لأي حساب. حُذفت معها `BlockedTraffic` و`IpPacket` و`FlowOwnerCache`
+  و`SaverTrafficHolder` وبطاقة العدّاد.
+- **قرار الحجب:** `shouldBlockTraffic(resolved) = resolved.connected` في `:core:domain` — لا مقنّن
+  ولا نطاق: القائمة الفعّالة تُطبَّق على كل الشبكات. `AndroidNetworkStateSource` يسأل عن الشبكة
+  **تحت** نفق VPN (`allNetworks` بلا VPN) حتى لا يعدّ النفق نفسه اتصالاً؛ لا شيء تحته = لا اتصال =
+  إغلاق النفق ونشر `SaverPause.NO_CONNECTION` مع إبقاء الخدمة والمفتاح مفعّلين.
+- **متابعة الشبكة:** `NetworkRequest` مرشّح بالنقل (WIFI|CELLULAR|ETHERNET) مع `@Volatile blocking`؛
+  `onNetworkChanged` يعيد البناء فقط عند تغيّر القرار فعلياً. `unregisterNetworkCallback` في
+  الإيقاف الصريح و`onRevoke` يمنع سباق حدث متأخر.
+- **شاشة الحماية:** `SaverViewModel` يجمع خمسة مصادر: التفعيل، `blockedPackages` (من القائمة
+  الفعّالة)، `listState` (التطبيقات المثبتة + الاستخدام + الفلتر/الترتيب/التراجع)،
+  `SaverStateHolder`، و`guardContext` (الشبكة المحلولة من `ResolvedNetworkHolder`، القوائم،
+  `otherVpnActive`، والاستثناءات من `SmartWindowGrantsHolder`). لا استدعاء `NetworkStatsManager`
+  هنا ولا صلاحية جديدة.
+- **النافذة الذكية (8.1):** `BlockedAppWatcher` داخل الخدمة يقرأ `UsageStatsManager.queryEvents`
+  عند إضاءة الشاشة فقط؛ `SmartWindowOffer` يستثني ميزان والمشغّل وSystemUI ولوحات المفاتيح
+  المفعّلة (`AndroidInstalledAppsSource.systemSurfaces()`). البطاقة `ComposeView` تُربط بمالكي
+  Lifecycle/ViewModelStore/SavedState وتُبنى بسياق `AppLanguage.localized`، والإشعار البديل عند
+  رفض `SYSTEM_ALERT_WINDOW`.
+- **الهوية:** مخطط داكن ثابت (لا Dynamic Color) على كل الشاشات، و`LocalizedDirection` في الجذر
+  وكل نشاط، والنصوص في `values/` و`values-en/`، والأرقام تُعرض LTR داخل جملة RTL.
 
-**التنفيذ في 6.4 (السماح على غير المقنّن):**
-- قرار الحجب `shouldBlockTraffic(resolved) = resolved.connected && resolved.metered` في
-  `:core:domain`، و«مقنّن» يأتي من بنية 4.6: `NetworkProfilesRepository.resolve` على
-  `AndroidNetworkStateSource.snapshot` (ملف التعريف ثم راية النظام ثم «غير مقنّن مؤقتاً»).
-- قبل تأسيس النفق تقرأ الخدمة القرار؛ إن كان غير مقنّن تبقى منشأةً وتنشر حالة `unmetered`
-  وإشعاراً «الشبكة غير مقنّنة» بدل تأسيس نفق، ويبقى `data_saver_enabled = true` ليعود الحجب
-  فور العودة إلى مقنّن.
-- **متابعة الشبكة بلا حلقة إعادة بناء**: بدل `registerDefaultNetworkCallback` (الذي يرى نفق
-  VPN نفسه كشبكة افتراضية ويعيد الاستدعاء)، سُجّل `NetworkRequest` مرشّح بالنقل
-  (WIFI|CELLULAR|ETHERNET) مع قرار `@Volatile blocking`، و`onNetworkChanged` يعيد البناء فقط
-  عند عبور مقنّن↔غير مقنّن فعلي. `unregisterNetworkCallback` في الإيقاف الصريح و`onRevoke`
-  يمنع سباق حدث متأخر يعيد الحجب بعد الإيقاف.
-
-**التنفيذ في 6.5 (شاشة حالة الجدار):**
-- `SaverViewModel` يجمع خمسة مصادر في `uiState`: التفعيل، القائمة المحظورة، التطبيقات المثبتة،
-  `SaverStateHolder`، وزوج (`ResolvedNetwork?` من `NetworkProfilesRepository.resolve` على لقطة
-  شبكة حيّة، و`BlockedTrafficSnapshot` من `SaverTrafficHolder`). اللقطة تُحدَّث عند كل تغيّر في
-  `ConnectivityManager` عبر `NetworkRequest` مرشّح بالنقل (مثل 6.4) وعند `onResume`، فلا تعتمد
-  الشاشة على قراءة لحظية تتقادم.
-- الواجهة تقرأ البيانات ولا تعيد حساب شيء: المجاميع والحزم/البايتات لكل حزمة تُعرض كما يبثّها
-  العدّاد، ودلو `unknown` يظهر صراحةً «غير منسوب». لا استدعاء `NetworkStatsManager` هنا، ولا
-  صلاحية جديدة.
-- الهوية: مخطط داكن ثابت scoped (لا Dynamic Color) يلفّ `Scaffold` كاملاً على هذا التبويب فقط،
-  وأيقونات شريط النظام تصبح فاتحة عبر `WindowInsetsController` وتُعاد مع مغادرة التبويب. كل
-  النصوص في `values/` و`values-en`، والأرقام تُعرض LTR داخل جملة RTL.
-
-## 8) الصلاحيات المطلوبة (القائمة النهائية لـ v1)
+## 8) الصلاحيات المطلوبة (القائمة النهائية لـ 1.3.0)
 
 ```xml
 <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
@@ -201,8 +190,8 @@ val granted = mode == AppOpsManager.MODE_ALLOWED
 | `DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION` | `androidx.core` | صلاحية داخلية للتطبيق نفسه تحمي مستقبلاته |
 
 تُتحقَّق القائمة الفعلية من الـAPK لا من المصدر: `aapt2 dump permissions <apk>`.
-آخر تحقق (1.2.0): لا `INTERNET`، والصلاحيات هي السبع أعلاه + هاتان.
-ومن 8.1 تُضاف `SYSTEM_ALERT_WINDOW` — تُتحقَّق من الـAPK بعد أول بناء لـ2.0.
+آخر تحقق (1.3.0): لا `INTERNET`، والصلاحيات في APK هي الثماني أعلاه (ومنها `SYSTEM_ALERT_WINDOW`)
++ `WAKE_LOCK` و`DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION`.
 
 ## 9) خصوصية ودقة — قواعد صارمة
 

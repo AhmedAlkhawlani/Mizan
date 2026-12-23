@@ -1,6 +1,6 @@
 # 15 — سياسة الخصوصية
 
-> **سارية من:** 2026-11-05 · **تنطبق على:** Mizan 1.0.0 (`com.maknoon.mizan`)
+> **سارية من:** 2026-11-05 · **آخر تحديث:** 2026-12-23 · **تنطبق على:** Mizan 1.3.0 (`com.maknoon.mizan`)
 
 ## بالعربية
 
@@ -26,20 +26,33 @@
 |---|---|---|---|
 | `TrafficStats` | عدّادات بايتات الجهاز (رفع/تنزيل) لكل واجهة | Room داخل التطبيق، بالساعة وباليوم | السرعة اللحظية والسجل والميزانيات |
 | `NetworkStatsManager` | عدّادات بايتات كل تطبيق، بعد منح صلاحية الاستخدام | Room داخل التطبيق | تبويب التطبيقات وتفاصيلها |
-| `ConnectivityManager` | نوع الشبكة الحالية (خلوي/Wi‑Fi/غير مقنّن) | حالة لحظية، تُحفظ راية المقنّن في DataStore | الانقسام والاستثناء |
-| إعدادات المستخدم | الميزانيات، يوم الدورة، التطبيقات المحظورة | DataStore وRoom داخل التطبيق | تذكّر اختياراتك |
+| `UsageStatsManager` | اسم حزمة التطبيق الذي انتقل إلى المقدمة (فقط عند تفعيل النافذة الذكية وإضاءة الشاشة) | في الذاكرة فقط، لا يُخزَّن | النافذة الذكية عند فتح تطبيق محجوب |
+| `ConnectivityManager` | نوع الشبكة الحالية وهل هي متصلة | حالة لحظية، لا تُخزَّن | شريحة الشبكة وإغلاق النفق عند انقطاع الاتصال |
+| `PackageManager` | أسماء التطبيقات وأيقوناتها وحزم لوحة المفاتيح والمشغّل | لا يُخزَّن خارج القائمة التي تُنشئها | قوائم السماح واستثناء SystemUI/الكيبورد |
+| إعدادات المستخدم | الميزانيات، يوم الدورة، القوائم والاستثناءات، التفضيلات | DataStore وRoom داخل التطبيق | تذكّر اختياراتك |
 
-كل ما سبق يبقى على الجهاز. لا نسخة سحابية: `android:allowBackup="false"` يمنع حتى النسخ
-الاحتياطي التلقائي لنظام أندرويد من أخذ قاعدة البيانات.
+كل ما سبق يبقى على الجهاز. لا نسخة سحابية: `android:allowBackup="false"` مع
+`dataExtractionRules` و`backup_rules` يستبعد كل المجالات من النسخ السحابي والنقل بين الأجهزة.
+
+### الصلاحيات
+
+لا صلاحية موقع، ولا رسائل، ولا جهات اتصال، ولا `AccessibilityService`. الصلاحيات المعلنة:
+
+- `PACKAGE_USAGE_STATS` (يُمنح من إعدادات النظام): أرقام كل تطبيق وتحديد التطبيق الأمامي للنافذة الذكية.
+- `QUERY_ALL_PACKAGES`: عرض أسماء التطبيقات وأيقوناتها في القوائم.
+- `SYSTEM_ALERT_WINDOW` (اختيارية، تُطلب فقط عند تفعيل النافذة الذكية): رسم البطاقة فوق التطبيق المحجوب.
+  عند رفضها تعمل الميزة بإشعار بديل.
+- `POST_NOTIFICATIONS` · `FOREGROUND_SERVICE(_SPECIAL_USE)` · `RECEIVE_BOOT_COMPLETED` ·
+  `ACCESS_NETWORK_STATE`.
 
 ### جدار الحماية (اختياري)
 
 عند تفعيله، ينشئ التطبيق نفق `VpnService` **محلياً وبغرض الحجب فقط**:
 
-- لا يوجّه الترافيك إلى خادم، ولا يمرّ عبر أي طرف ثالث.
-- لا يفكّ تشفيراً ولا يقرأ محتوى الحزم؛ يقرأ ترويسة IP فقط ليعرف أي تطبيق أرسل الحزمة،
-  ويُسقط حزم التطبيقات التي اخترت حجبها، ويعدّ المحاولات المحجوبة.
-- التطبيقات غير المحظورة تُستثنى من النفق ولا تمرّ به أصلاً.
+- لا يوجّه الترافيك إلى خادم، ولا يمرّ عبر أي طرف ثالث، ولا يفتح أي مقبس خارجي.
+- لا يفكّ تشفيراً ولا يقرأ محتوى الحزم ولا يعدّ بايتات محجوبة؛ يقرأ النفق ويُسقط ما يصله،
+  فيمنع حزم التطبيقات غير المسموح لها من الوصول للشبكة.
+- التطبيقات غير المحجوبة تُستثنى من النفق ولا تمرّ به أصلاً.
 - إيقاف المفتاح أو إلغاء الموافقة من إعدادات النظام يُغلق النفق فوراً.
 
 ### التصدير والمشاركة
@@ -60,8 +73,8 @@
 
 ### التغييرات
 
-أي تغيير جوهري في هذه السياسة يُوثَّق في المستودع مع الإصدار الذي أدخله. الإصدار الحالي لا
-يملك أي مسار لإرسال بيانات، فإن أُضيف مستقبلاً سيُعلن صراحةً هنا وفي ملاحظات الإصدار.
+أي تغيير في هذه السياسة يُوثَّق في المستودع مع الإصدار الذي أدخله. نطاق التطبيق مغلق عند 1.3.0،
+ولا يوجد فيه مسار لإرسال بيانات ولا خطة لإضافة واحد.
 
 ### التواصل
 
@@ -94,20 +107,35 @@ private local database.
 |---|---|---|---|
 | `TrafficStats` | Device byte counters per interface | Room, hourly and daily, inside the app | Live speed, history, budgets |
 | `NetworkStatsManager` | Per-app byte counters, after you grant Usage access | Room, inside the app | Apps tab and app details |
-| `ConnectivityManager` | Current network type (mobile/Wi‑Fi/unmetered) | Live state; a metered flag in DataStore | Split and unmetered exception |
-| Your settings | Budgets, cycle day, blocked apps | DataStore and Room, inside the app | Remembering your choices |
+| `UsageStatsManager` | Package name of the foreground app (only while the smart window is on and the screen is lit) | In memory only, never stored | Smart window when a blocked app opens |
+| `ConnectivityManager` | Current transport and whether anything is connected | Live state, not stored | Network chip and closing the tunnel with no connection |
+| `PackageManager` | App names, icons, launcher and keyboard packages | Not stored beyond the lists you create | Allow lists and excluding SystemUI/keyboards |
+| Your settings | Budgets, cycle day, lists and exceptions, preferences | DataStore and Room, inside the app | Remembering your choices |
 
-Nothing leaves the device. Cloud backup is disabled (`android:allowBackup="false"`), so even
-Android's automatic backup cannot copy the database off the phone.
+Nothing leaves the device. Cloud backup is disabled (`android:allowBackup="false"` with
+`dataExtractionRules` and `backup_rules` excluding every domain from cloud backup and device
+transfer).
+
+### Permissions
+
+No location, SMS, contacts, or `AccessibilityService`. Declared permissions:
+
+- `PACKAGE_USAGE_STATS` (granted from system settings): per-app figures and the foreground app for
+  the smart window.
+- `QUERY_ALL_PACKAGES`: app names and icons in the lists.
+- `SYSTEM_ALERT_WINDOW` (optional, requested only when the smart window is switched on): draw the
+  card over the blocked app. When refused, the feature works through a notification.
+- `POST_NOTIFICATIONS` · `FOREGROUND_SERVICE(_SPECIAL_USE)` · `RECEIVE_BOOT_COMPLETED` ·
+  `ACCESS_NETWORK_STATE`.
 
 ### Firewall (optional)
 
 When enabled, the app creates a **local, blocking-only** `VpnService` tunnel:
 
-- Traffic is never routed to a server or any third party.
-- No decryption and no payload inspection. The app reads IP headers only to attribute a packet to
-  an app, drops packets from apps you blocked, and counts blocked attempts.
-- Apps you did not block are excluded from the tunnel entirely.
+- Traffic is never routed to a server or any third party, and no upstream socket is opened.
+- No decryption, no payload inspection, and no blocked-byte counter: the tunnel is read and the
+  packets are discarded, which is what stops apps outside the allow list from reaching the network.
+- Apps that are allowed are excluded from the tunnel entirely.
 - Turning the switch off, or revoking VPN consent in system settings, tears the tunnel down at once.
 
 ### Export and sharing
@@ -129,9 +157,8 @@ The app collects no data from any user, including children, and shows no ads.
 
 ### Changes
 
-Any material change to this policy is recorded in the project repository alongside the release
-that introduces it. The current version has no data-egress path at all; if one is ever added, it
-will be stated explicitly here and in the release notes.
+Any change to this policy is recorded in the project repository alongside the release that
+introduces it. The app's scope is closed at 1.3.0: it has no data-egress path and no plan to add one.
 
 ### Contact
 

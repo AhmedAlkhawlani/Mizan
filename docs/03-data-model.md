@@ -1,10 +1,15 @@
 # 03 — نموذج البيانات
 
+> **الحالة النهائية (1.3.0):** مخطط Room الحالي هو **الإصدار 8**، ومصدر الحقيقة لشكله هو
+> `core/data/schemas/.../{1..8}.json` + `MizanDatabase.kt` + اختبار الهجرة في
+> `core/data/src/test/.../MizanDatabaseMigrationTest.kt`. ما يلي وصف تصميمي تاريخي؛ حيث يخالف
+> المخطط الفعلي فالمخطط هو المرجع.
+
 ## نظرة عامة
 
 - **Room** للبيانات الزمنية والثقيلة (استهلاك، سجل، ميزانيات، أحداث).
-- **DataStore (Preferences)** للإعدادات الصغيرة (لغة، ثيم، فترة التحديث، دورة الفاتورة…).
-- كل شيء محلي. لا سحابة. التصدير CSV/IPST يدوي.
+- **DataStore (Preferences)** للإعدادات الصغيرة (الميزانيات، الدورة، القوائم، تفضيلات الشارة واللغة).
+- كل شيء محلي. لا سحابة. التصدير CSV يدوي. (لا يوجد تصدير IPST ولا نسخ احتياطي.)
 
 ## الكيانات (Room Entities)
 
@@ -103,23 +108,16 @@ data class BlockedAppEntity(
 )
 ```
 
-> **المنفَّذ في 6.2:** لم يُنشأ هذا الجدول. القائمة محفوظة في DataStore
-> (`data_saver_blocked_packages`) لأنها مجموعة أسماء صغيرة يقرأها مقدّم الخدمة قبل بناء النفق
-> مباشرة، فلا تحتاج استعلاماً ولا هجرة. `allowOnUnmetered` مؤجل إلى 6.4.
+> **المنفَّذ:** لم يُنشأ هذا الجدول. القوائم محفوظة في DataStore
+> (`firewall_lists` + `active_firewall_list` + `firewall_list_<id>_{name,packages}`)، وكل قائمة
+> **قائمة سماح** تُطبَّق على كل الشبكات؛ `allowOnUnmetered` أُلغي. المفتاح القديم
+> `data_saver_blocked_packages` يُقرأ مرة واحدة فقط لترحيل قائمة 1.x.
 
-### 7) ملفات تعريف الشبكات
+### 7) ملفات تعريف الشبكات — أُزيلت
 
-```kotlin
-@Entity(tableName = "network_profiles")
-data class NetworkProfileEntity(
-    @PrimaryKey(autoGenerate = true) val id: Long = 0,
-    val name: String,             // "البيت"، "هوتسبوت"
-    val metered: Boolean,
-    val monthlyBudgetBytes: Long?,
-    val blockedPackages: List<String>, // TypeConverter
-    val createdAt: Long
-)
-```
+كان الجدول `network_profiles` يُنشأ في الهجرة 6→7 ثم جُمّد بلا واجهة في 1.2.0. في 1.3.0 حُذف
+الكيان والمحوّل والجدول نهائياً بالهجرة **7→8** (`DROP TABLE IF EXISTS network_profiles`) لأنه لم
+يكن يقرأ أو يكتب أي صف، فلا فقدان لبيانات مستخدم.
 
 ### 8) أحداث التنبيه
 

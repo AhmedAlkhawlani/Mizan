@@ -6,8 +6,9 @@ What it does:
 • Per-app usage for today, seven days or the billing cycle, using Android’s Usage access permission.
 • Daily and monthly device budgets and per-app budgets, with alerts at 80% and when a limit is crossed.
 • Two home-screen widgets (speed and budget ring) and quick shortcuts.
-• Optional VpnService guard that blocks the apps you choose from the network, can let them through on unmetered Wi-Fi, and counts what it dropped.
+• Optional VpnService guard: allow lists you create, name and delete; everything outside the active list is blocked on Wi-Fi and mobile data alike, with no root.
+• A smart window when a blocked app opens: this session, allow for 5/15/30 minutes, add permanently to the list, or keep it blocked.
 
-Privacy: no Internet, no analytics, no ads, and no numbers uploaded. The one broad permission is Usage access, and Mizan reads byte counters only from it.
+Privacy: no Internet, no analytics, no ads, and no numbers uploaded. The app never reads your messages, location or packet contents.
 
 Open source, and supports Android 8.0 and newer.

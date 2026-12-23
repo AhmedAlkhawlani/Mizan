@@ -24,3 +24,6 @@ local.properties
 
 # Local workspace memory (not part of the build).
 .workbuddy-ai/
+
+# Kotlin build session data.
+.kotlin/

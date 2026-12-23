@@ -36,8 +36,8 @@ android {
         applicationId = "com.maknoon.mizan"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = 9
-        versionName = "1.2.0"
+        versionCode = 10
+        versionName = "1.3.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
@@ -74,6 +74,16 @@ android {
 
     buildFeatures {
         compose = true
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric needs the merged resources and manifest to inflate real Compose trees.
+            isIncludeAndroidResources = true
+            isReturnDefaultValues = true
+            // Compose + Robolectric + Room together need more than the default 512 MB heap.
+            all { it.maxHeapSize = "2g" }
+        }
     }
 
     // The operator switches language inside the app, so an App Bundle must carry every locale
@@ -116,4 +126,12 @@ dependencies {
 
     testImplementation(libs.junit)
     testImplementation(libs.truth)
+    testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(platform(libs.androidx.compose.bom))
+    testImplementation(libs.androidx.compose.ui.test.junit4)
+    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    testImplementation(libs.androidx.work.testing)
 }

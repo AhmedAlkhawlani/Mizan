@@ -23,6 +23,13 @@ android {
         // The repository logs a rejected write instead of letting it reach the caller, so the
         // JVM tests need android.util.Log to answer rather than throw "not mocked".
         unitTests.isReturnDefaultValues = true
+        // Robolectric runs the real framework SQLite and reads the exported schemas.
+        unitTests.isIncludeAndroidResources = true
+    }
+
+    sourceSets {
+        // MigrationTestHelper reads the exported schema JSONs from the test's assets.
+        getByName("test").assets.srcDir("$projectDir/schemas")
     }
 }
 
@@ -48,4 +55,9 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.truth)
     testImplementation(libs.kotlinx.coroutines.test)
+    testImplementation(libs.robolectric)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.androidx.test.core.ktx)
+    testImplementation(libs.androidx.test.ext.junit)
+    testImplementation(libs.androidx.room.testing)
 }

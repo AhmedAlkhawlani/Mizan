@@ -128,6 +128,14 @@ class SmartWindowOfferTest {
     }
 
     @Test
+    fun `systemui and keyboards are system surfaces, not apps to question`() {
+        val system = setOf("com.android.systemui", "com.example.keyboard")
+        assertThat(offer("com.android.systemui", managedPackages = managed + "com.android.systemui", systemPackages = system)).isNull()
+        assertThat(offer("com.example.keyboard", managedPackages = managed + "com.example.keyboard", systemPackages = system)).isNull()
+        assertThat(offer("com.example.video", managedPackages = managed, systemPackages = system)).isNotNull()
+    }
+
+    @Test
     fun `a broadcast without a package asks nothing`() {
         assertThat(shouldAskAboutNewApp(null, false, self, emptySet())).isFalse()
         assertThat(shouldAskAboutNewApp("  ", false, self, emptySet())).isFalse()

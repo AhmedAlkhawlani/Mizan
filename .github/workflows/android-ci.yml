@@ -17,7 +17,7 @@ jobs:
   verify:
     name: Build, test and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - name: Check out sources
         uses: actions/checkout@v4
@@ -34,10 +34,11 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      # Same gate as local development (docs/05): unit tests for both the JVM
-      # modules and the Android modules, then lint, then the debug APK.
+      # Same gate as local development (docs/06): debug unit tests for every module (pure
+      # JVM plus Robolectric/Compose/Room/WorkManager), then lint, then the debug APK.
+      # The debug-only test tasks avoid running the Robolectric suite twice.
       - name: Verify
-        run: ./gradlew --no-daemon testDebugUnitTest test lintDebug assembleDebug
+        run: ./gradlew --no-daemon :app:testDebugUnitTest :core:data:testDebugUnitTest :core:platform:testDebugUnitTest :core:domain:test lintDebug assembleDebug
 
       # The promise the whole project rests on: no INTERNET, so nothing can leave the device.
       # Checked on the built APK rather than the source, because a library can merge one in.

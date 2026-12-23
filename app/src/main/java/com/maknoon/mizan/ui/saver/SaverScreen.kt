@@ -66,6 +66,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -278,6 +279,9 @@ fun SaverScreen(
     }
 }
 
+/** Test tag for the main scrolling list, so UI tests can scroll it unambiguously. */
+internal const val SAVER_LIST_TAG = "saver_list"
+
 @Composable
 internal fun SaverContent(
     uiState: SaverUiState,
@@ -404,7 +408,7 @@ internal fun SaverContent(
         )
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().testTag(SAVER_LIST_TAG),
             contentPadding = PaddingValues(horizontal = 20.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {

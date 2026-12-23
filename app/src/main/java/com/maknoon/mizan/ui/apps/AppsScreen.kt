@@ -366,45 +366,17 @@ internal fun AppBudgetDialog(
 ) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(text = stringResource(R.string.app_budget_title, uiState.label))
-                Text(
-                    text = uiState.packageName,
-                    style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        },
+        title = { AppBudgetDialogHeader(uiState) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
-                Text(
-                    text = stringResource(R.string.app_budget_daily_title),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                BudgetLimitField(
-                    text = uiState.daily.text,
-                    enabled = uiState.daily.enabled,
-                    error = uiState.daily.error,
-                    unit = uiState.daily.unit,
-                    onTextChange = onDailyLimitChange,
-                    onEnabledChange = onDailyEnabledChange,
-                    onUnitChange = onDailyUnitChange,
-                )
-                Text(
-                    text = stringResource(R.string.app_budget_monthly_title),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                BudgetLimitField(
-                    text = uiState.monthly.text,
-                    enabled = uiState.monthly.enabled,
-                    error = uiState.monthly.error,
-                    unit = uiState.monthly.unit,
-                    onTextChange = onMonthlyLimitChange,
-                    onEnabledChange = onMonthlyEnabledChange,
-                    onUnitChange = onMonthlyUnitChange,
-                )
-            }
+            AppBudgetDialogFields(
+                uiState = uiState,
+                onDailyLimitChange = onDailyLimitChange,
+                onDailyEnabledChange = onDailyEnabledChange,
+                onDailyUnitChange = onDailyUnitChange,
+                onMonthlyLimitChange = onMonthlyLimitChange,
+                onMonthlyEnabledChange = onMonthlyEnabledChange,
+                onMonthlyUnitChange = onMonthlyUnitChange,
+            )
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
@@ -412,6 +384,60 @@ internal fun AppBudgetDialog(
             }
         },
     )
+}
+
+/** The dialog's heading: the app's label and its package name, kept LTR. */
+@Composable
+internal fun AppBudgetDialogHeader(uiState: AppBudgetUiState) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(text = stringResource(R.string.app_budget_title, uiState.label))
+        Text(
+            text = uiState.packageName,
+            style = MaterialTheme.typography.bodySmall.copy(textDirection = TextDirection.Ltr),
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+    }
+}
+
+/** The two cap editors inside the dialog, split out so UI tests can render them without a dialog window. */
+@Composable
+internal fun AppBudgetDialogFields(
+    uiState: AppBudgetUiState,
+    onDailyLimitChange: (String) -> Unit,
+    onDailyEnabledChange: (Boolean) -> Unit,
+    onDailyUnitChange: (BudgetUnit) -> Unit,
+    onMonthlyLimitChange: (String) -> Unit,
+    onMonthlyEnabledChange: (Boolean) -> Unit,
+    onMonthlyUnitChange: (BudgetUnit) -> Unit,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        Text(
+            text = stringResource(R.string.app_budget_daily_title),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        BudgetLimitField(
+            text = uiState.daily.text,
+            enabled = uiState.daily.enabled,
+            error = uiState.daily.error,
+            unit = uiState.daily.unit,
+            onTextChange = onDailyLimitChange,
+            onEnabledChange = onDailyEnabledChange,
+            onUnitChange = onDailyUnitChange,
+        )
+        Text(
+            text = stringResource(R.string.app_budget_monthly_title),
+            style = MaterialTheme.typography.titleSmall,
+        )
+        BudgetLimitField(
+            text = uiState.monthly.text,
+            enabled = uiState.monthly.enabled,
+            error = uiState.monthly.error,
+            unit = uiState.monthly.unit,
+            onTextChange = onMonthlyLimitChange,
+            onEnabledChange = onMonthlyEnabledChange,
+            onUnitChange = onMonthlyUnitChange,
+        )
+    }
 }
 
 /**

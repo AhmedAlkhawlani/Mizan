@@ -260,7 +260,7 @@ class BudgetWidgetConfigActivity : WidgetConfigActivity() {
     }
 }
 
-private data class WidgetConfigOption(
+internal data class WidgetConfigOption(
     val key: String,
     val label: String,
     val hint: String,
@@ -268,7 +268,7 @@ private data class WidgetConfigOption(
 )
 
 @Composable
-private fun WidgetConfigScreen(
+internal fun WidgetConfigScreen(
     title: String,
     subtitle: String,
     options: List<WidgetConfigOption>,

@@ -186,7 +186,7 @@ class SmartWindowOverlay(private val context: Context) {
 }
 
 @Composable
-private fun SmartWindowCard(
+internal fun SmartWindowCard(
     packageName: String,
     label: String,
     onChoice: (SmartWindowChoice) -> Unit,
